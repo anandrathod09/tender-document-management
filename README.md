@@ -389,7 +389,7 @@ The layout and its pieces (header band, button, details box, note) are in `apps/
 
 ![The local mail outbox](docs/screenshots/emails/mail-outbox.png)
 
-**Sending real emails.** Fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM_ADDRESS` in `apps/api/.env` (Brevo, Amazon SES, Postmark, Zoho or Gmail all give SMTP details), then restart the API. For a live server, set up SPF and DKIM for the sending domain so emails don't land in spam.
+**Sending real emails.** Fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM_ADDRESS` in `apps/api/.env` (Brevo, Amazon SES, Postmark, Zoho or Gmail all give SMTP details), then restart the API. Check the settings with `npm run mail:test -w apps/api -- you@example.com`, which logs in and sends one test email (it explains a refused login or an unverified sender). For a live server, set up SPF and DKIM for the sending domain so emails don't land in spam. The free Brevo plan (300 emails a day) is enough to start: see the Brevo lines in `apps/api/.env.example`.
 
 ## Background jobs
 

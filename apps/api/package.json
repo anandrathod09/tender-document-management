@@ -15,6 +15,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "db:demo": "tsx src/db/demo.ts",
+    "mail:test": "tsx src/db/mail-test.ts",
     "migrate:tms": "tsx src/db/migrate-from-tms.ts",
     "storage:to-s3": "tsx src/db/copy-files-to-s3.ts"
   },
