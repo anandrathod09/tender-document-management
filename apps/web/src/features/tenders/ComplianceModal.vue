@@ -156,15 +156,52 @@ function toArrange() {
   const kept = arranged.value.filter((p) => still.has(keyOf(p)))
   const have = new Set(kept.map(keyOf))
   arranged.value = [...kept, ...chosen.filter((p) => !have.has(keyOf(p)))]
+  moved.value = null
   step.value = 'arrange'
 }
 
+/**
+ * The row moved last: it stays highlighted with a note ("Moved to 5") until
+ * the next move, so it is easy to find. `before` is the order to go back to
+ * with Undo (none once undone).
+ */
+const moved = ref<{ key: string; note: string; before: Part[] | null } | null>(null)
+const announce = ref('')
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 function move(from: number, to: number) {
   if (to < 0 || to >= arranged.value.length || from === to) return
-  const list = [...arranged.value]
+  const before = arranged.value
+  const list = [...before]
   const [item] = list.splice(from, 1)
   list.splice(to, 0, item!)
   arranged.value = list
+  moved.value = { key: keyOf(item!), note: `Moved to ${to + 1}`, before }
+  announce.value = `${item!.title} moved to position ${to + 1}`
+  showRow(keyOf(item!))
+}
+
+function undo() {
+  const last = moved.value
+  if (!last?.before) return
+  arranged.value = last.before
+  const at = last.before.findIndex((p) => keyOf(p) === last.key)
+  moved.value = { key: last.key, note: `Back at ${at + 1}`, before: null }
+  announce.value = `${last.before[at]!.title} moved back to position ${at + 1}`
+  showRow(last.key)
+}
+
+/** Scrolls the moved row into view once it has slid into place. */
+const listEl = ref<HTMLElement | null>(null)
+function showRow(key: string) {
+  const reduce = reduceMotion()
+  setTimeout(
+    () => {
+      const row = listEl.value?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)
+      row?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+    },
+    reduce ? 0 : 260,
+  )
 }
 
 // Dragging a row onto another moves it there.
@@ -233,55 +270,82 @@ async function submit() {
         <p class="text-theme-sm text-gray-600 dark:text-gray-400">
           The PDF is printed from top to bottom. Drag a row, use the arrows, or pick its number.
         </p>
-        <ol class="space-y-2">
-          <li
-            v-for="(p, i) in arranged"
-            :key="keyOf(p)"
-            draggable="true"
-            :class="[
-              'flex items-center gap-3 rounded-md border bg-white px-3 py-2 dark:bg-white/[0.03]',
-              dragOver === i && dragFrom !== i
-                ? 'border-blue-400 ring-1 ring-blue-400'
-                : 'border-gray-200 dark:border-gray-800',
-              dragFrom === i && 'opacity-50',
-            ]"
-            @dragstart="dragFrom = i"
-            @dragover.prevent="dragOver = i"
-            @drop.prevent="drop(i)"
-            @dragend="dragEnd"
-          >
-            <GripVertical
-              class="size-4 shrink-0 cursor-grab text-gray-400 max-sm:hidden"
-              aria-hidden="true"
-            />
-            <select
-              :value="i"
-              :aria-label="`Position of ${p.title}`"
-              class="form-field h-8! w-16! shrink-0 px-2! py-0! text-sm!"
-              @change="move(i, Number(($event.target as HTMLSelectElement).value))"
+        <p class="sr-only" aria-live="polite">{{ announce }}</p>
+        <div ref="listEl">
+          <TransitionGroup tag="ol" name="reorder" class="space-y-2">
+            <li
+              v-for="(p, i) in arranged"
+              :key="keyOf(p)"
+              :data-key="keyOf(p)"
+              draggable="true"
+              :class="[
+                'flex scroll-my-4 items-center gap-3 rounded-md border px-3 py-2 transition-colors',
+                dragOver === i && dragFrom !== i
+                  ? 'border-blue-400 bg-white ring-1 ring-blue-400 dark:bg-white/3'
+                  : moved?.key === keyOf(p)
+                    ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-500/10'
+                    : 'border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3',
+                dragFrom === i && 'opacity-50',
+              ]"
+              @dragstart="dragFrom = i"
+              @dragover.prevent="dragOver = i"
+              @drop.prevent="drop(i)"
+              @dragend="dragEnd"
             >
-              <option v-for="(_, n) in arranged" :key="n" :value="n">{{ n + 1 }}</option>
-            </select>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-theme-sm text-gray-800 dark:text-white/90">{{ p.title }}</p>
-              <p class="text-theme-xs text-gray-500 dark:text-gray-400">
-                {{ KIND_LABELS[p.kind] }}
-              </p>
-            </div>
-            <IconButton
-              :icon="ArrowUp"
-              :label="`Move ${p.title} up`"
-              :disabled="i === 0"
-              @click="move(i, i - 1)"
-            />
-            <IconButton
-              :icon="ArrowDown"
-              :label="`Move ${p.title} down`"
-              :disabled="i === arranged.length - 1"
-              @click="move(i, i + 1)"
-            />
-          </li>
-        </ol>
+              <GripVertical
+                class="size-4 shrink-0 cursor-grab text-gray-400 max-sm:hidden"
+                aria-hidden="true"
+              />
+              <select
+                :value="i"
+                :aria-label="`Position of ${p.title}`"
+                class="form-field h-8! w-16! shrink-0 px-2! py-0! text-sm!"
+                @change="move(i, Number(($event.target as HTMLSelectElement).value))"
+              >
+                <option v-for="(_, n) in arranged" :key="n" :value="n">{{ n + 1 }}</option>
+              </select>
+              <div class="min-w-0 flex-1">
+                <p
+                  class="line-clamp-2 text-theme-sm wrap-break-word text-gray-800 sm:truncate dark:text-white/90"
+                  :title="p.title"
+                >
+                  {{ p.title }}
+                </p>
+                <p class="text-theme-xs text-gray-500 dark:text-gray-400">
+                  {{ KIND_LABELS[p.kind] }}
+                  <template v-if="moved?.key === keyOf(p)">
+                    ·
+                    <span class="font-medium text-brand-600 dark:text-brand-400">{{
+                      moved.note
+                    }}</span>
+                    <template v-if="moved.before">
+                      ·
+                      <button
+                        type="button"
+                        class="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700 dark:text-brand-400"
+                        @click="undo"
+                      >
+                        Undo
+                      </button>
+                    </template>
+                  </template>
+                </p>
+              </div>
+              <IconButton
+                :icon="ArrowUp"
+                :label="`Move ${p.title} up`"
+                :disabled="i === 0"
+                @click="move(i, i - 1)"
+              />
+              <IconButton
+                :icon="ArrowDown"
+                :label="`Move ${p.title} down`"
+                :disabled="i === arranged.length - 1"
+                @click="move(i, i + 1)"
+              />
+            </li>
+          </TransitionGroup>
+        </div>
       </template>
 
       <template v-else>
@@ -458,3 +522,15 @@ async function submit() {
     </template>
   </UiModal>
 </template>
+
+<style scoped>
+/* A moved row slides to its new place, so the eye can follow it. */
+.reorder-move {
+  transition: transform 250ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reorder-move {
+    transition: none;
+  }
+}
+</style>
