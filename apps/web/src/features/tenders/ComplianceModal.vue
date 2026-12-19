@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, GripVertical } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, GripVertical, RotateCcw } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import type {
   CompanySummary,
@@ -94,6 +94,7 @@ watch(
     error.value = ''
     step.value = 'choose'
     arranged.value = []
+    touched.value = new Set()
     try {
       const [lib, lettersRes] = await Promise.all([
         api.get<FileSummary[]>('/library'),
@@ -156,39 +157,69 @@ function toArrange() {
   const kept = arranged.value.filter((p) => still.has(keyOf(p)))
   const have = new Set(kept.map(keyOf))
   arranged.value = [...kept, ...chosen.filter((p) => !have.has(keyOf(p)))]
+  touched.value = new Set([...touched.value].filter((k) => still.has(k)))
   moved.value = null
   step.value = 'arrange'
 }
 
 /**
  * The row moved last: it stays highlighted with a note ("Moved to 5") until
- * the next move, so it is easy to find. `before` is the order to go back to
- * with Undo (none once undone).
+ * the next move, so it is easy to find. `before` is what Undo goes back to
+ * (none once undone).
  */
-const moved = ref<{ key: string; note: string; before: Part[] | null } | null>(null)
+const moved = ref<{
+  key: string
+  note: string
+  before: { order: Part[]; touched: Set<string> } | null
+} | null>(null)
+/** Every page the user moved themselves (not those that only shifted to make room). */
+const touched = ref(new Set<string>())
 const announce = ref('')
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** Where each page sits in the order it started in (the order of the lists). */
+const startAt = computed(() => new Map(chosenParts.value.map((p, i) => [keyOf(p), i])))
+/** A page the user moved that is not back at its starting number: "was 7". */
+function wasAt(p: Part, i: number): number | null {
+  const start = startAt.value.get(keyOf(p))
+  return touched.value.has(keyOf(p)) && start !== undefined && start !== i ? start + 1 : null
+}
+const movedCount = computed(() => arranged.value.filter((p, i) => wasAt(p, i) !== null).length)
+const orderChanged = computed(() =>
+  arranged.value.some((p, i) => startAt.value.get(keyOf(p)) !== i),
+)
+
 function move(from: number, to: number) {
   if (to < 0 || to >= arranged.value.length || from === to) return
-  const before = arranged.value
-  const list = [...before]
+  const before = { order: arranged.value, touched: touched.value }
+  const list = [...before.order]
   const [item] = list.splice(from, 1)
+  const key = keyOf(item!)
   list.splice(to, 0, item!)
   arranged.value = list
-  moved.value = { key: keyOf(item!), note: `Moved to ${to + 1}`, before }
+  touched.value = new Set(before.touched).add(key)
+  moved.value = { key, note: `Moved to ${to + 1}`, before }
   announce.value = `${item!.title} moved to position ${to + 1}`
-  showRow(keyOf(item!))
+  showRow(key)
 }
 
 function undo() {
   const last = moved.value
   if (!last?.before) return
-  arranged.value = last.before
-  const at = last.before.findIndex((p) => keyOf(p) === last.key)
+  arranged.value = last.before.order
+  touched.value = last.before.touched
+  const at = last.before.order.findIndex((p) => keyOf(p) === last.key)
   moved.value = { key: last.key, note: `Back at ${at + 1}`, before: null }
-  announce.value = `${last.before[at]!.title} moved back to position ${at + 1}`
+  announce.value = `${last.before.order[at]!.title} moved back to position ${at + 1}`
   showRow(last.key)
+}
+
+/** Back to the order the pages started in. */
+function resetOrder() {
+  arranged.value = [...chosenParts.value]
+  touched.value = new Set()
+  moved.value = null
+  announce.value = 'Order reset'
 }
 
 /** Scrolls the moved row into view once it has slid into place. */
@@ -271,6 +302,25 @@ async function submit() {
           The PDF is printed from top to bottom. Drag a row, use the arrows, or pick its number.
         </p>
         <p class="sr-only" aria-live="polite">{{ announce }}</p>
+        <div
+          v-if="orderChanged"
+          class="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-theme-xs text-gray-600 dark:text-gray-400"
+        >
+          <span>
+            {{
+              movedCount
+                ? `${movedCount} ${movedCount === 1 ? 'page' : 'pages'} moved, marked below`
+                : 'Order changed'
+            }}
+          </span>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+            @click="resetOrder"
+          >
+            <RotateCcw class="size-3.5" aria-hidden="true" /> Reset order
+          </button>
+        </div>
         <div ref="listEl">
           <TransitionGroup tag="ol" name="reorder" class="space-y-2">
             <li
@@ -284,7 +334,9 @@ async function submit() {
                   ? 'border-blue-400 bg-white ring-1 ring-blue-400 dark:bg-white/3'
                   : moved?.key === keyOf(p)
                     ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-500/10'
-                    : 'border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3',
+                    : wasAt(p, i) !== null
+                      ? 'border-brand-200 bg-brand-50/40 dark:border-brand-500/30 dark:bg-brand-500/5'
+                      : 'border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3',
                 dragFrom === i && 'opacity-50',
               ]"
               @dragstart="dragFrom = i"
@@ -315,9 +367,10 @@ async function submit() {
                   {{ KIND_LABELS[p.kind] }}
                   <template v-if="moved?.key === keyOf(p)">
                     ·
-                    <span class="font-medium text-brand-600 dark:text-brand-400">{{
-                      moved.note
-                    }}</span>
+                    <span
+                      class="font-medium whitespace-nowrap text-brand-600 dark:text-brand-400"
+                      >{{ moved.note }}</span
+                    >
                     <template v-if="moved.before">
                       ·
                       <button
@@ -328,6 +381,12 @@ async function submit() {
                         Undo
                       </button>
                     </template>
+                  </template>
+                  <template v-else-if="wasAt(p, i) !== null">
+                    ·
+                    <span class="whitespace-nowrap text-brand-600 dark:text-brand-400"
+                      >Moved from {{ wasAt(p, i) }}</span
+                    >
                   </template>
                 </p>
               </div>
