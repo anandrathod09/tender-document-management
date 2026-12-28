@@ -97,6 +97,20 @@ Without SMTP settings, emails (such as invitations) are kept locally instead of 
 
 **Tender flow guide.** `docs/Tender-Flow.pdf` explains the whole tender flow for customers: stages, who moves what, deadlines, installation, after-sales and the rules. Its source is `docs/tender-flow/tender-flow.html`. When a stage, move rule, role or the installation or after-sales flow changes, update that file, add a line to its "What changed" table, change the "Last updated" date, and run `npm run docs:pdf`.
 
+## Versioning
+
+The app version is kept in one place, `"version"` in the root `package.json`, and is shown at the bottom of every page (`v1.0.0`). Hovering it shows the build: the short commit id and the build date. Set `APP_COMMIT` when building outside git. The packages inside `apps/` and `packages/` keep their own internal numbers; they are not the app version.
+
+Change it with each release, numbered MAJOR.MINOR.PATCH:
+
+| Change                                             | Raise | Example       |
+| -------------------------------------------------- | ----- | ------------- |
+| Fixes only                                         | PATCH | 1.0.0 → 1.0.1 |
+| New features that keep everything else working     | MINOR | 1.0.1 → 1.1.0 |
+| Big changes clients must prepare for (data, flows) | MAJOR | 1.1.0 → 2.0.0 |
+
+`npm version patch --no-git-tag-version` (or `minor` / `major`) in the root folder changes it, together with `package-lock.json`.
+
 ## Rules for client data
 
 - Every table holding a client's data has `organization_id`.
@@ -160,19 +174,19 @@ On the tender list, the quick actions follow the client's own stages: Add to wat
 
 Every client starts with four roles. Each person has their own login: the admin adds them on the Users page with a role, and they choose their password from the invitation email. An Agent, Engineer or Viewer signs in at the same address as the admin and sees the same screens, with the menu and the data limited by their role.
 
-|                                                                      | Admin                                              | Agent                                            | Engineer                                         | Viewer                          |
-| -------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------ | ------------------------------- |
-| Tenders they see                                                     | all                                                | only those assigned to them                      | those where they are the engineer on a consignee | all                             |
-| Dashboard and stage counts                                           | all tenders                                        | their own tenders                                | "My Assigned Installations" (their consignees)   | all tenders                     |
-| Move a tender to another stage                                       | yes, following the [move rules](#stage-move-rules) | yes, their own tenders, following the move rules | no                                               | no                              |
-| Assign tenders, watchlist, reject                                    | yes                                                | no                                               | no                                               | no                              |
-| Upload Excel, export to Excel                                        | yes                                                | no                                               | no                                               | no                              |
-| Add documents and make compliance letters on a tender                | yes                                                | yes, on their tenders                            | documents only, on their tenders                 | no (can open and download them) |
-| Installation reports                                                 | create and edit everything                         | read only, on their tenders (can be hidden)      | their own consignees only (see below)            | read only                       |
-| Service tickets                                                      | yes                                                | no                                               | yes                                              | no                              |
-| Installed assets page                                                | yes                                                | **hidden by default** (see below)                | their own units                                  | yes                             |
-| Reports                                                              | yes                                                | yes                                              | no                                               | yes                             |
-| Settings, Users, Workflow stages, Companies, Letters, Billing        | yes                                                | no                                               | no                                               | no                              |
+|                                                               | Admin                                              | Agent                                            | Engineer                                         | Viewer                          |
+| ------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------ | ------------------------------- |
+| Tenders they see                                              | all                                                | only those assigned to them                      | those where they are the engineer on a consignee | all                             |
+| Dashboard and stage counts                                    | all tenders                                        | their own tenders                                | "My Assigned Installations" (their consignees)   | all tenders                     |
+| Move a tender to another stage                                | yes, following the [move rules](#stage-move-rules) | yes, their own tenders, following the move rules | no                                               | no                              |
+| Assign tenders, watchlist, reject                             | yes                                                | no                                               | no                                               | no                              |
+| Upload Excel, export to Excel                                 | yes                                                | no                                               | no                                               | no                              |
+| Add documents and make compliance letters on a tender         | yes                                                | yes, on their tenders                            | documents only, on their tenders                 | no (can open and download them) |
+| Installation reports                                          | create and edit everything                         | read only, on their tenders (can be hidden)      | their own consignees only (see below)            | read only                       |
+| Service tickets                                               | yes                                                | no                                               | yes                                              | no                              |
+| Installed assets page                                         | yes                                                | **hidden by default** (see below)                | their own units                                  | yes                             |
+| Reports                                                       | yes                                                | yes                                              | no                                               | yes                             |
+| Settings, Users, Workflow stages, Companies, Letters, Billing | yes                                                | no                                               | no                                               | no                              |
 
 **Viewer** is read only, for people who follow the bids without working on them (an owner, a director, an accountant). They see every tender, its documents, compliance PDFs, installation reports, reports and installed assets, but cannot change anything: no moving, assigning, uploading, letters or settings. The original TMS had no such role, so migrated clients simply don't use it until they add someone as a Viewer.
 

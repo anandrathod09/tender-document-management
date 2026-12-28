@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AppFooter from '@/components/AppFooter.vue'
 import ThemeToggler from '@/components/ThemeToggler.vue'
 import { PRODUCT_NAME } from '@/config'
 import { useWorkspaceStore } from '@/stores/workspace'
@@ -17,10 +18,13 @@ const tagline = computed(() =>
 <template>
   <div class="relative z-1 bg-white dark:bg-gray-900">
     <div class="relative flex min-h-screen w-full flex-col lg:flex-row">
-      <div class="flex flex-1 flex-col justify-center px-6 py-10 lg:w-1/2">
-        <div class="mx-auto w-full max-w-md">
-          <RouterView />
+      <div class="flex flex-1 flex-col px-6 pt-10 pb-6 lg:w-1/2">
+        <div class="flex flex-1 flex-col justify-center">
+          <div class="mx-auto w-full max-w-md">
+            <RouterView />
+          </div>
         </div>
+        <AppFooter centered class="mt-10" />
       </div>
 
       <div

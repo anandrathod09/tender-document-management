@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppFooter from '@/components/AppFooter.vue'
 import { provideSidebar } from '@/composables/useSidebar'
 import AppHeader from './AppHeader.vue'
 import AppSidebar from './AppSidebar.vue'
@@ -17,16 +18,19 @@ const { isExpanded, isHovered, isMobileOpen, closeMobile } = provideSidebar()
     />
     <div
       :class="[
-        'min-w-0 flex-1 transition-all duration-300 ease-in-out',
+        'flex min-h-screen min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out',
         isExpanded || isHovered ? 'lg:ml-(--sidebar-max)' : 'lg:ml-(--sidebar-min)',
       ]"
     >
       <AppHeader />
-      <main class="mx-auto max-w-(--breakpoint-2xl) p-4 md:p-6">
+      <main class="mx-auto w-full max-w-(--breakpoint-2xl) flex-1 p-4 md:p-6">
         <PlanBanner />
         <!-- A new id (another tender, another ticket) opens the page afresh. -->
         <RouterView :key="String($route.params.id ?? '')" />
       </main>
+      <AppFooter
+        class="mx-auto w-full max-w-(--breakpoint-2xl) border-t border-gray-200 px-4 py-4 md:px-6 dark:border-gray-800"
+      />
     </div>
   </div>
 </template>
