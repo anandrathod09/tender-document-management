@@ -84,6 +84,14 @@ export function requirePermission(permission: Permission) {
   }
 }
 
+/** Use after authenticateTenant: allows anyone with at least one of these permissions. */
+export function requireAnyPermission(...permissions: Permission[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!permissions.some((p) => req.tenantAuth?.permissions.has(p))) throw forbidden()
+    next()
+  }
+}
+
 /** Returns the signed-in client user; only call after authenticateTenant. */
 export function tenantAuth(req: Request) {
   if (!req.tenantAuth) throw unauthorized()

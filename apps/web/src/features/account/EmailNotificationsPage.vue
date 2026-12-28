@@ -27,7 +27,7 @@ const events = computed<EmailEvent[]>(() =>
         'engineer_assigned',
         auth.can(PERMISSIONS.INSTALLATION_OWN) || auth.can(PERMISSIONS.INSTALLATION_MANAGE),
       ],
-      ['ticket_assigned', auth.can(PERMISSIONS.TICKET_MANAGE)],
+      ['ticket_assigned', auth.canAny([PERMISSIONS.TICKET_MANAGE, PERMISSIONS.TICKET_OWN])],
     ] as const
   )
     .filter(([, shown]) => shown)

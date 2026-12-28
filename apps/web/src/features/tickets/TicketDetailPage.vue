@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import type { TicketDetail, TicketStatus } from '@tdm/shared'
 import { TICKET_PRIORITIES, TICKET_STATUS_LABELS } from '@tdm/shared'
+import { OWN_TICKET_STATUSES, PERMISSIONS } from '@tdm/shared/permissions'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -11,10 +12,17 @@ import UiCard from '@/components/ui/UiCard.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { api, errorMessage, fieldErrors } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 import { cap, priorityColor, statusColor, ticketNo } from './ticketUi'
 
 const route = useRoute()
+/**
+ * Handles every ticket. Otherwise (engineers, on their own tickets) they set
+ * the status and add notes; priority, assignee, closing and the rating stay
+ * with the admin.
+ */
+const manages = useAuthStore().can(PERMISSIONS.TICKET_MANAGE)
 const id = route.params.id as string
 const ticket = ref<TicketDetail | null>(null)
 const people = ref<{ id: string; name: string }[]>([])
@@ -44,10 +52,10 @@ onMounted(async () => {
   try {
     const [t, p] = await Promise.all([
       api.get<TicketDetail>(`/tickets/${id}`),
-      api.get('/assets/engineers'),
+      manages ? api.get('/assets/engineers') : null,
     ])
     apply(t.data)
-    people.value = p.data
+    people.value = p?.data ?? []
   } catch (err) {
     loadError.value = errorMessage(err)
   }
@@ -55,8 +63,11 @@ onMounted(async () => {
 
 /** A closed ticket can only be reopened. */
 const statusOptions = computed(() => {
-  const all: TicketStatus[] =
-    ticket.value?.status === 'closed'
+  const current = ticket.value?.status ?? 'new'
+  const own: readonly TicketStatus[] = OWN_TICKET_STATUSES
+  const all: TicketStatus[] = !manages
+    ? [...(own.includes(current) ? [] : [current]), ...own]
+    : ticket.value?.status === 'closed'
       ? ['closed', 'reopened']
       : [
           'new',
@@ -95,8 +106,13 @@ async function save(extra: Record<string, unknown> = {}) {
 }
 
 const rated = computed(
-  () => ticket.value && (ticket.value.status === 'resolved' || ticket.value.status === 'closed'),
+  () =>
+    manages &&
+    ticket.value &&
+    (ticket.value.status === 'resolved' || ticket.value.status === 'closed'),
 )
+/** An engineer can't change a closed ticket; the admin can reopen it. */
+const locked = computed(() => !manages && ticket.value?.status === 'closed')
 </script>
 
 <template>
@@ -106,7 +122,8 @@ const rated = computed(
         to="/tickets"
         class="flex items-center gap-2 text-gray-600 transition-colors hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400"
       >
-        <ArrowLeft class="size-4" aria-hidden="true" /> Back to Service Tickets
+        <ArrowLeft class="size-4" aria-hidden="true" /> Back to
+        {{ manages ? 'Service Tickets' : 'My Service Tickets' }}
       </RouterLink>
       <span class="text-gray-400">/</span>
       <span class="text-gray-800 dark:text-gray-300">Ticket Details</span>
@@ -136,7 +153,9 @@ const rated = computed(
               <div class="flex items-center gap-2">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">Opened by:</dt>
                 <dd class="font-semibold text-gray-800 dark:text-gray-300">
-                  {{ ticket.createdBy?.name ?? `${ticket.contactName ?? 'Customer'} (support page)` }},
+                  {{
+                    ticket.createdBy?.name ?? `${ticket.contactName ?? 'Customer'} (support page)`
+                  }},
                   {{ formatDateTime(ticket.createdAt) }}
                 </dd>
               </div>
@@ -224,22 +243,30 @@ const rated = computed(
         </div>
 
         <UiCard title="Update Ticket" class="h-fit">
-          <form class="space-y-4" novalidate @submit.prevent="save()">
+          <UiAlert v-if="locked" variant="info">
+            This ticket is closed. Ask an admin if it needs to be reopened.
+          </UiAlert>
+          <form v-else class="space-y-4" novalidate @submit.prevent="save()">
             <UiAlert v-if="error">{{ error }}</UiAlert>
             <UiSelect v-model="status" label="Status" :options="statusOptions" />
-            <UiSelect
-              v-model="priority"
-              label="Priority"
-              :options="TICKET_PRIORITIES.map((p) => ({ value: p, label: cap(p) }))"
-            />
-            <UiSelect
-              v-model="assignedTo"
-              label="Assigned to"
-              :options="[
-                { value: '', label: 'Nobody' },
-                ...people.map((p) => ({ value: p.id, label: p.name })),
-              ]"
-            />
+            <template v-if="manages">
+              <UiSelect
+                v-model="priority"
+                label="Priority"
+                :options="TICKET_PRIORITIES.map((p) => ({ value: p, label: cap(p) }))"
+              />
+              <UiSelect
+                v-model="assignedTo"
+                label="Assigned to"
+                :options="[
+                  { value: '', label: 'Nobody' },
+                  ...people.map((p) => ({ value: p.id, label: p.name })),
+                ]"
+              />
+            </template>
+            <p v-else class="text-theme-xs text-gray-500 dark:text-gray-400">
+              Closing the ticket, the priority and who it is assigned to are set by an admin.
+            </p>
             <UiInput
               v-if="status === 'assigned_to_oem' || oemReference"
               v-model="oemReference"

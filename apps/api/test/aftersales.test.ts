@@ -590,6 +590,55 @@ describe('installation reports, assets, tickets and reports', () => {
     ).toBe(403)
   })
 
+  it('engineers work only on the tickets assigned to them', async () => {
+    const other = await addUser(ACME, adminToken, 'engineer', 'eng2@acme.test')
+    const as = (token: string) => ({
+      get: (path: string) => request(app).get(`/api${path}`).set('Host', ACME).set(bearer(token)),
+      patch: (path: string, body: object) =>
+        request(app).patch(`/api${path}`).set('Host', ACME).set(bearer(token)).send(body),
+      post: (path: string, body: object) =>
+        request(app).post(`/api${path}`).set('Host', ACME).set(bearer(token)).send(body),
+    })
+    const admin = as(adminToken)
+    const eng = as(engineer.token)
+    const mine = (
+      await admin.post('/tickets', {
+        title: 'Printer jam',
+        description: 'x',
+        assignedTo: engineer.id,
+      })
+    ).body as TicketDetail
+    const theirs = (
+      await admin.post('/tickets', { title: 'Scanner', description: 'y', assignedTo: other.id })
+    ).body as TicketDetail
+    await admin.post('/tickets', { title: 'Nobody yet', description: 'z' })
+
+    // The list holds only their own tickets, even when they ask for someone else's.
+    const list = await eng.get(`/tickets?assignedTo=${other.id}`)
+    expect(list.body.items.map((t: { id: string }) => t.id)).toEqual([mine.id])
+    expect((await eng.get(`/tickets/${theirs.id}`)).status).toBe(404)
+    expect((await eng.patch(`/tickets/${theirs.id}`, { note: 'hi' })).status).toBe(404)
+    expect((await admin.get('/tickets')).body.total).toBe(3)
+
+    // They set the status and add notes, but don't create, reassign, reprioritise or close.
+    expect((await eng.post('/tickets', { title: 'New one', description: 'x' })).status).toBe(403)
+    const working = await eng.patch(`/tickets/${mine.id}`, {
+      status: 'in_progress',
+      note: 'On my way',
+    })
+    expect(working.body.status).toBe('in_progress')
+    for (const body of [{ assignedTo: other.id }, { priority: 'high' }, { status: 'closed' }]) {
+      const res = await eng.patch(`/tickets/${mine.id}`, body)
+      expect(res.status).toBe(403)
+      expect(res.body.error.code).toBe('TICKET_ADMIN_ONLY')
+    }
+
+    // Once the admin closes it, it is locked for them.
+    await admin.patch(`/tickets/${mine.id}`, { status: 'closed' })
+    const closed = await eng.patch(`/tickets/${mine.id}`, { note: 'One more thing' })
+    expect(closed.body.error.code).toBe('TICKET_CLOSED')
+  })
+
   it('agents see the installation report of their tender until the admin turns it off', async () => {
     const agent = await addUser(ACME, adminToken, 'agent', 'agent@acme.test')
     const as = (token: string, path: string) =>

@@ -4,6 +4,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { TicketPage } from '@tdm/shared'
 import { TICKET_PRIORITIES, TICKET_STATUS_LABELS, TICKET_STATUSES } from '@tdm/shared'
+import { PERMISSIONS } from '@tdm/shared/permissions'
 import { ACTION_ICONS } from '@/components/ui/actions'
 import DataTable from '@/components/ui/DataTable.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -15,11 +16,14 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { api, errorMessage } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 import NewTicketModal from './NewTicketModal.vue'
 import { cap, priorityColor, statusColor, ticketNo } from './ticketUi'
 
 const router = useRouter()
+/** Handles every ticket; otherwise (engineers) the list holds only their own. */
+const manages = useAuthStore().can(PERMISSIONS.TICKET_MANAGE)
 const page = ref<TicketPage | null>(null)
 const status = ref('open')
 const priority = ref('')
@@ -34,7 +38,7 @@ const columns: TableColumn[] = [
   { key: 'customerName', label: 'Customer' },
   { key: 'priority', label: 'Priority' },
   { key: 'status', label: 'Status' },
-  { key: 'assignedTo', label: 'Assigned to' },
+  ...(manages ? [{ key: 'assignedTo', label: 'Assigned to' }] : []),
   { key: 'updatedAt', label: 'Updated' },
 ]
 
@@ -69,8 +73,12 @@ watch(q, () => {
 
     <UiCard
       :level="1"
-      title="Service Tickets"
-      subtitle="Client feedback, complaints and service requests after installation."
+      :title="manages ? 'Service Tickets' : 'My Service Tickets'"
+      :subtitle="
+        manages
+          ? 'Client feedback, complaints and service requests after installation.'
+          : 'Service tickets assigned to you. Update the status and add notes as you work on them.'
+      "
       :icon="LifeBuoy"
     >
       <template #header>
@@ -108,7 +116,10 @@ watch(q, () => {
             ...TICKET_PRIORITIES.map((p) => ({ value: p, label: cap(p) })),
           ]"
         />
-        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+        <label
+          v-if="manages"
+          class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+        >
           <input
             v-model="mine"
             type="checkbox"
@@ -116,7 +127,7 @@ watch(q, () => {
           />
           Assigned to me
         </label>
-        <UiButton size="xs" @click="creating = true">
+        <UiButton v-if="manages" size="xs" @click="creating = true">
           <Plus class="size-4" aria-hidden="true" /> New Ticket
         </UiButton>
       </template>
@@ -164,13 +175,18 @@ watch(q, () => {
         <template #empty>
           <EmptyState
             :title="status === 'open' ? 'No open tickets' : 'No tickets found'"
-            description="Create a ticket when a client reports a problem or gives feedback. From Installed assets you can open one for a specific unit."
+            :description="
+              manages
+                ? 'Create a ticket when a client reports a problem or gives feedback. From Installed assets you can open one for a specific unit.'
+                : 'When an admin assigns a ticket to you, it appears here and you get an email.'
+            "
           />
         </template>
       </DataTable>
     </UiCard>
 
     <NewTicketModal
+      v-if="manages"
       :open="creating"
       @close="creating = false"
       @created="(t) => router.push(`/tickets/${t.id}`)"

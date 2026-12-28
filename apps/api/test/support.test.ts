@@ -169,11 +169,16 @@ describe('public support page', () => {
     expect(ticket.updates[0]!.by).toBeNull()
     expect(ticket.updates[0]!.note).toMatch(/support page.*Out of warranty/)
 
-    // The engineer (who handles tickets) sees it in the bell; the email goes to the admin only.
+    // Those who manage tickets (the admin) see it in the bell and assign it; engineers
+    // only hear about it once it is assigned to them. The email goes to the admin.
     const bell = (
-      await request(app).get('/api/notifications').set('Host', ACME).set(bearer(engineer.token))
+      await request(app).get('/api/notifications').set('Host', ACME).set(bearer(adminToken))
     ).body as NotificationList
     expect(bell.items[0]!.title).toBe('New support request TKT-0001')
+    const engineerBell = (
+      await request(app).get('/api/notifications').set('Host', ACME).set(bearer(engineer.token))
+    ).body as NotificationList
+    expect(engineerBell.items.map((n) => n.title)).not.toContain('New support request TKT-0001')
     await drainJobs()
     expect(testOutbox.map((m) => m.to)).toEqual(['admin@acme.test'])
     expect(testOutbox[0]!).toMatchObject({
@@ -182,7 +187,12 @@ describe('public support page', () => {
     })
     expect(testOutbox[0]!.text).toContain('The screen stays black')
 
-    // Staff can work on it like any other ticket.
+    // The admin assigns it, then the engineer works on it like any other ticket.
+    await request(app)
+      .patch(`/api/tickets/${ticket.id}`)
+      .set('Host', ACME)
+      .set(bearer(adminToken))
+      .send({ assignedTo: engineer.id })
     const moved = await request(app)
       .patch(`/api/tickets/${ticket.id}`)
       .set('Host', ACME)

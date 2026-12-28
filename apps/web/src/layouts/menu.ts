@@ -27,8 +27,8 @@ export interface MenuItem {
   /** Coloured dot instead of an icon (workflow stages). */
   dot?: StageColor
   count?: number
-  /** Hidden unless the signed-in user has this permission. */
-  permission?: Permission
+  /** Hidden unless the signed-in user has this permission (or one of these). */
+  permission?: Permission | Permission[]
 }
 
 export interface MenuGroup {
@@ -98,7 +98,7 @@ export function tenantMenu(
           label: 'Service tickets',
           to: '/tickets',
           icon: LifeBuoy,
-          permission: PERMISSIONS.TICKET_MANAGE,
+          permission: [PERMISSIONS.TICKET_MANAGE, PERMISSIONS.TICKET_OWN],
         },
         { label: 'Reports', to: '/reports', icon: BarChart3, permission: PERMISSIONS.REPORT_VIEW },
       ],

@@ -11,9 +11,13 @@ declare module 'vue-router' {
     auth?: boolean
     /** Signed-out users only (sign-in, accept invitation). */
     guest?: boolean
-    permission?: Permission
+    /** The user needs this permission, or one of these. */
+    permission?: Permission | Permission[]
   }
 }
+
+/** Those who handle every ticket, and engineers who work on their own. */
+const TICKET_ACCESS = [PERMISSIONS.TICKET_MANAGE, PERMISSIONS.TICKET_OWN]
 
 const AdminLayout = () => import('@/layouts/AdminLayout.vue')
 const AuthLayout = () => import('@/layouts/AuthLayout.vue')
@@ -114,12 +118,12 @@ function tenantRoutes(): RouteRecordRaw[] {
         {
           path: 'tickets',
           component: () => import('@/features/tickets/TicketsPage.vue'),
-          meta: { title: 'Service tickets', permission: PERMISSIONS.TICKET_MANAGE },
+          meta: { title: 'Service tickets', permission: TICKET_ACCESS },
         },
         {
           path: 'tickets/:id',
           component: () => import('@/features/tickets/TicketDetailPage.vue'),
-          meta: { title: 'Ticket', permission: PERMISSIONS.TICKET_MANAGE },
+          meta: { title: 'Ticket', permission: TICKET_ACCESS },
         },
         {
           path: 'reports',
@@ -279,7 +283,7 @@ export function buildRouter(workspace: Workspace) {
     if (auth.isSignedIn && auth.mustSetUpTwoFactor && to.path !== '/account/security') {
       return '/account/security'
     }
-    if (to.meta.permission && !auth.can(to.meta.permission)) return '/'
+    if (to.meta.permission && !auth.canAny(to.meta.permission)) return '/'
     return true
   })
 

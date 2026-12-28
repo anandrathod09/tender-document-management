@@ -83,6 +83,11 @@ export const useAuthStore = defineStore('auth', () => {
     return tenant.value?.permissions.includes(permission) ?? false
   }
 
+  /** Has the permission, or at least one of a list of them. */
+  function canAny(permission: Permission | readonly Permission[]): boolean {
+    return typeof permission === 'string' ? can(permission) : permission.some(can)
+  }
+
   /** Sees installation reports and consignees (the admin can hide them from agents). */
   function seesInstallation(): boolean {
     return canSeeInstallation({ has: (p) => can(p as Permission) })
@@ -103,6 +108,7 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     clear,
     can,
+    canAny,
     seesInstallation,
   }
 })

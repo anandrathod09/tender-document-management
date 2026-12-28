@@ -3,6 +3,8 @@ import { and, asc, count, desc, eq, inArray, like, max, or, type SQL } from 'dri
 import { alias } from 'drizzle-orm/mysql-core'
 import {
   OPEN_TICKET_STATUSES,
+  OWN_TICKET_STATUSES,
+  PERMISSIONS,
   createTicketSchema,
   ticketListQuerySchema,
   updateTicketSchema,
@@ -22,7 +24,7 @@ import {
   ticketUpdates,
   users,
 } from '../../db/schema'
-import { badRequest, conflict, isDuplicateKeyError, notFound } from '../../lib/errors'
+import { badRequest, conflict, forbidden, isDuplicateKeyError, notFound } from '../../lib/errors'
 import type { TenantAuth } from '../../types/express'
 import { emailUser, ticketAssignedEmail } from '../notifications/emails'
 import { notify } from '../notifications/service'
@@ -33,6 +35,9 @@ type ListQuery = z.output<typeof ticketListQuerySchema>
 
 const assignees = alias(users, 'assignee')
 const creators = alias(users, 'creator')
+
+/** Handles every ticket; otherwise (TICKET_OWN) only the tickets assigned to them. */
+const managesAll = (auth: TenantAuth) => auth.permissions.has(PERMISSIONS.TICKET_MANAGE)
 
 const summaryColumns = {
   t: serviceTickets,
@@ -86,7 +91,7 @@ export async function listTickets(auth: TenantAuth, q: ListQuery): Promise<Ticke
         ? eq(serviceTickets.status, q.status)
         : undefined,
     q.priority ? eq(serviceTickets.priority, q.priority) : undefined,
-    q.assignedTo === 'me'
+    q.assignedTo === 'me' || !managesAll(auth)
       ? eq(serviceTickets.assignedTo, auth.user.id)
       : q.assignedTo
         ? eq(serviceTickets.assignedTo, q.assignedTo)
@@ -119,9 +124,14 @@ export async function getTicket(conn: DbOrTx, auth: TenantAuth, id: string): Pro
   const [row] = await selectTickets(conn)
     .where(orgWhere(serviceTickets, auth.org.id, eq(serviceTickets.id, id)))
     .limit(1)
-  if (!row) throw notFound('TICKET_NOT_FOUND', 'Ticket not found')
+  if (!row || (!managesAll(auth) && row.t.assignedTo !== auth.user.id)) {
+    throw notFound('TICKET_NOT_FOUND', 'Ticket not found')
+  }
   const [creator] = row.t.createdBy
-    ? await conn.select({ name: creators.name }).from(creators).where(eq(creators.id, row.t.createdBy))
+    ? await conn
+        .select({ name: creators.name })
+        .from(creators)
+        .where(eq(creators.id, row.t.createdBy))
     : []
   const updates = await conn
     .select({ u: ticketUpdates, name: users.name })
@@ -282,6 +292,27 @@ export async function createTicket(auth: TenantAuth, input: CreateInput): Promis
 }
 
 /**
+ * Someone working only on their own tickets may set In progress / With OEM /
+ * Resolved, fill in the OEM number and resolution, and add notes. Priority,
+ * assignee, rating, closing and reopening stay with those who manage tickets.
+ */
+function assertOwnChange(current: string, input: UpdateInput, statusChanged: boolean) {
+  if (current === 'closed') {
+    throw conflict('TICKET_CLOSED', 'This ticket is closed. Ask an admin to reopen it.')
+  }
+  if (
+    input.priority !== undefined ||
+    input.assignedTo !== undefined ||
+    input.satisfaction !== undefined
+  ) {
+    throw forbidden('TICKET_ADMIN_ONLY', 'Only an admin can change the priority or the assignee')
+  }
+  if (statusChanged && !(OWN_TICKET_STATUSES as readonly string[]).includes(input.status!)) {
+    throw forbidden('TICKET_ADMIN_ONLY', 'Only an admin can close or reopen a ticket')
+  }
+}
+
+/**
  * Updates a ticket. A closed ticket can only be reopened, and resolving
  * needs resolution notes. Every change is added to the ticket's history.
  */
@@ -297,9 +328,11 @@ export async function updateTicket(
       .from(serviceTickets)
       .where(orgWhere(serviceTickets, orgId, eq(serviceTickets.id, id)))
       .limit(1)
-    if (!t) throw notFound('TICKET_NOT_FOUND', 'Ticket not found')
-
+    if (!t || (!managesAll(auth) && t.assignedTo !== auth.user.id)) {
+      throw notFound('TICKET_NOT_FOUND', 'Ticket not found')
+    }
     const statusChanged = input.status !== undefined && input.status !== t.status
+    if (!managesAll(auth)) assertOwnChange(t.status, input, statusChanged)
     if (t.status === 'closed' && statusChanged && input.status !== 'reopened') {
       throw conflict('TICKET_CLOSED', 'A closed ticket can only be reopened')
     }

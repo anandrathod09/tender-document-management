@@ -22,8 +22,14 @@ export const PERMISSIONS = {
    * People with this permission can be chosen as a consignee's engineer.
    */
   INSTALLATION_OWN: 'installation.own',
-  /** Handle client feedback and service tickets. */
+  /** Handle client feedback and service tickets: create, assign, close, all tickets. */
   TICKET_MANAGE: 'ticket.manage',
+  /**
+   * Work on the service tickets assigned to them: see them, set In progress /
+   * With OEM / Resolved and add notes. Closing and reassigning stay with
+   * TICKET_MANAGE. People with this permission can be assigned tickets.
+   */
+  TICKET_OWN: 'ticket.own',
   /**
    * Add documents to the tenders they can see and make compliance letters.
    * Viewers don't have it: they only read.
@@ -63,6 +69,12 @@ export function canSeeInstallation(permissions: { has(p: string): boolean }): bo
   )
 }
 
+/**
+ * Ticket statuses someone with only TICKET_OWN may set. New, Closed and
+ * Reopened are for those who manage tickets.
+ */
+export const OWN_TICKET_STATUSES = ['in_progress', 'assigned_to_oem', 'resolved'] as const
+
 export type DefaultRoleKey = 'admin' | 'agent' | 'engineer' | 'viewer'
 
 /** Roles copied into every new client workspace. */
@@ -86,7 +98,7 @@ export const DEFAULT_ROLES: { key: DefaultRoleKey; name: string; permissions: Pe
       PERMISSIONS.TENDER_VIEW_ASSIGNED,
       PERMISSIONS.TENDER_DOCUMENTS,
       PERMISSIONS.INSTALLATION_OWN,
-      PERMISSIONS.TICKET_MANAGE,
+      PERMISSIONS.TICKET_OWN,
       PERMISSIONS.ASSET_VIEW,
     ],
   },

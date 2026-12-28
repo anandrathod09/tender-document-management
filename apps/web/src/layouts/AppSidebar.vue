@@ -32,7 +32,10 @@ const groups = computed(() => {
       )
     : ownerMenu
   return menu
-    .map((g) => ({ ...g, items: g.items.filter((i) => !i.permission || auth.can(i.permission)) }))
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => !i.permission || auth.canAny(i.permission)),
+    }))
     .filter((g) => g.items.length > 0)
 })
 
