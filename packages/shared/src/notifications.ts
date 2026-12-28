@@ -5,7 +5,12 @@ import { z } from 'zod'
  * switch each one off for themselves; all are on by default. Nobody gets an
  * email about their own action.
  */
-export const EMAIL_EVENTS = ['tender_assigned', 'engineer_assigned', 'ticket_assigned'] as const
+export const EMAIL_EVENTS = [
+  'tender_assigned',
+  'deadline_reminder',
+  'engineer_assigned',
+  'ticket_assigned',
+] as const
 export type EmailEvent = (typeof EMAIL_EVENTS)[number]
 
 export const EMAIL_EVENT_INFO: Record<EmailEvent, { title: string; description: string }> = {
@@ -13,6 +18,11 @@ export const EMAIL_EVENT_INFO: Record<EmailEvent, { title: string; description: 
     title: 'A tender is assigned to me',
     description:
       'Reference number, title, buyer and deadline. Several tenders assigned at once come in one email.',
+  },
+  deadline_reminder: {
+    title: 'A bid I am working on is due soon',
+    description:
+      'Two days before the deadline and again on the day, while the bid is still being prepared or reviewed. Several bids come in one email.',
   },
   engineer_assigned: {
     title: 'I am made the engineer on an installation',
@@ -28,14 +38,19 @@ export const EMAIL_EVENT_INFO: Record<EmailEvent, { title: string; description: 
 export type EmailPreferences = Record<EmailEvent, boolean>
 
 export const emailPreferencesSchema = z
-  .object(Object.fromEntries(EMAIL_EVENTS.map((e) => [e, z.boolean()])) as Record<EmailEvent, z.ZodBoolean>)
+  .object(
+    Object.fromEntries(EMAIL_EVENTS.map((e) => [e, z.boolean()])) as Record<
+      EmailEvent,
+      z.ZodBoolean
+    >,
+  )
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update')
 export type EmailPreferencesInput = z.infer<typeof emailPreferencesSchema>
 
 /** Fills in the default (on) for events the person never changed. */
-export function emailPreferencesFrom(stored: Partial<Record<string, boolean>> | null | undefined): EmailPreferences {
-  return Object.fromEntries(
-    EMAIL_EVENTS.map((e) => [e, stored?.[e] !== false]),
-  ) as EmailPreferences
+export function emailPreferencesFrom(
+  stored: Partial<Record<string, boolean>> | null | undefined,
+): EmailPreferences {
+  return Object.fromEntries(EMAIL_EVENTS.map((e) => [e, stored?.[e] !== false])) as EmailPreferences
 }

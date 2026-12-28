@@ -23,6 +23,8 @@ const events = computed<EmailEvent[]>(() =>
   (
     [
       ['tender_assigned', true],
+      // Reminders go to whoever a tender is assigned to, like the assignment email.
+      ['deadline_reminder', true],
       [
         'engineer_assigned',
         auth.can(PERMISSIONS.INSTALLATION_OWN) || auth.can(PERMISSIONS.INSTALLATION_MANAGE),

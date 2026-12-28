@@ -96,6 +96,7 @@ describe('emails for tender events', () => {
       request(app).get('/api/account/email-preferences').set('Host', ACME).set(bearer(agentToken))
     expect((await prefs()).body).toEqual({
       tender_assigned: true,
+      deadline_reminder: true,
       engineer_assigned: true,
       ticket_assigned: true,
     } satisfies EmailPreferences)

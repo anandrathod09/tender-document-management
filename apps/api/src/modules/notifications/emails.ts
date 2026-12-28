@@ -29,6 +29,7 @@ interface EventEmail {
 
 const WHY: Record<EmailEvent, string> = {
   tender_assigned: 'a tender is assigned to you',
+  deadline_reminder: 'a bid assigned to you is due soon',
   engineer_assigned: 'you are made the engineer on an installation',
   ticket_assigned: 'a service ticket is assigned to you',
 }
@@ -144,11 +145,73 @@ export function tenderAssignedEmail(
     intro: [`${by} assigned ${list.length} tenders to you. Soonest deadline first:`],
     details: {
       title: 'Tenders',
-      rows: shown.map(
-        (t): [string, string] => [t.referenceNo, `${t.title.slice(0, 90)} (deadline ${dateText(t.deadline)})`],
-      ),
+      rows: shown.map((t): [string, string] => [
+        t.referenceNo,
+        `${t.title.slice(0, 90)} (deadline ${dateText(t.deadline)})`,
+      ]),
     },
     after: [...(more > 0 ? [`And ${more} more.`] : []), ...after],
+    link: '/tenders?assigned=me',
+    linkLabel: 'Open My Tenders',
+  }
+}
+
+export interface DeadlineReminder extends TenderBrief {
+  /** Whole days left in the client's own time zone: 0 = due today. */
+  daysLeft: number
+}
+
+const dueText = (days: number) =>
+  days <= 0 ? 'due today' : days === 1 ? 'due tomorrow' : `due in ${days} days`
+
+/** One email with every bid that has become due for this person, soonest first. */
+export function deadlineReminderEmail(list: DeadlineReminder[]): EventEmail {
+  const sorted = [...list].sort(
+    (a, b) => a.deadline.localeCompare(b.deadline) || a.referenceNo.localeCompare(b.referenceNo),
+  )
+  const one = sorted.length === 1 ? sorted[0]! : null
+  if (one) {
+    const due = dueText(one.daysLeft)
+    return {
+      subject: `Bid ${due}: ${one.referenceNo}`,
+      heading: `Bid ${due}`,
+      preheader: `${one.referenceNo} closes on ${dateText(one.deadline)} · ${one.title.slice(0, 80)}`,
+      intro: [
+        `This tender assigned to you closes ${one.daysLeft <= 0 ? 'today' : `on ${dateText(one.deadline)}`} and the bid has not been sent yet.`,
+      ],
+      details: {
+        title: 'Tender',
+        rows: [
+          ['Reference No', one.referenceNo],
+          ['Title', one.title],
+          ['Buyer', one.buyerOrganization ?? 'Not given'],
+          ['Deadline', `${dateText(one.deadline)} (${due})`],
+        ],
+      },
+      link: `/tenders/${one.id}`,
+      linkLabel: 'Open the Tender',
+    }
+  }
+  const shown = sorted.slice(0, LIST_MAX)
+  const more = sorted.length - shown.length
+  const today = sorted.filter((t) => t.daysLeft <= 0).length
+  return {
+    subject: today
+      ? `${sorted.length} bids due soon, ${today} of them today`
+      : `${sorted.length} bids due soon`,
+    heading: `${sorted.length} bids due soon`,
+    preheader: shown.map((t) => t.referenceNo).join(', '),
+    intro: [
+      `These tenders assigned to you close soon and their bids have not been sent yet. Soonest deadline first:`,
+    ],
+    details: {
+      title: 'Bids due',
+      rows: shown.map((t): [string, string] => [
+        t.referenceNo,
+        `${t.title.slice(0, 90)} (${dateText(t.deadline)}, ${dueText(t.daysLeft)})`,
+      ]),
+    },
+    after: more > 0 ? [`And ${more} more.`] : [],
     link: '/tenders?assigned=me',
     linkLabel: 'Open My Tenders',
   }

@@ -13,6 +13,7 @@ import { writeAudit } from '../../lib/audit'
 import { addDays, todayIn } from '../../lib/dates'
 import { logger } from '../../lib/logger'
 import { registerJob } from '../jobs/queue'
+import { deadlineReminderEmail, emailUser, type DeadlineReminder } from '../notifications/emails'
 import { notify } from '../notifications/service'
 import { getStageByRole } from '../workflow/service'
 
@@ -149,6 +150,7 @@ export async function remindDeadlines(
       id: tenders.id,
       referenceNo: tenders.referenceNo,
       title: tenders.title,
+      buyerOrganization: tenders.buyerOrganization,
       deadline: tenders.deadline,
       agentId: tenders.assignedAgentId,
     })
@@ -180,6 +182,8 @@ export async function remindDeadlines(
   const seen = new Set(sent.map((n) => `${n.userId}|${n.link}|${n.title}`))
 
   let reminded = 0
+  // New reminders per person, sent as one email each at the end.
+  const forEmail = new Map<string, DeadlineReminder[]>()
   for (const t of due) {
     const isToday = t.deadline === today
     const date = shortDate(t.deadline)
@@ -201,6 +205,19 @@ export async function remindDeadlines(
     })
     seen.add(key)
     reminded++
+    const list = forEmail.get(t.agentId!) ?? []
+    list.push({ ...t, daysLeft: days })
+    forEmail.set(t.agentId!, list)
+  }
+
+  if (forEmail.size) {
+    const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId))
+    for (const [userId, list] of forEmail) {
+      // A failed email must not stop the other reminders (the bell notice is already saved).
+      await emailUser(db, org!, userId, 'deadline_reminder', deadlineReminderEmail(list)).catch(
+        (err: unknown) => logger.error({ err, orgId, userId }, 'Deadline reminder email failed'),
+      )
+    }
   }
   return reminded
 }

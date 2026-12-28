@@ -3,6 +3,7 @@ import request from 'supertest'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
 import { tenders } from '../src/db/schema'
+import { testOutbox } from '../src/lib/mailer'
 import {
   remindDeadlines,
   sweepAllOrganizations,
@@ -13,6 +14,7 @@ import {
   bearer,
   createOwner,
   createPlan,
+  drainJobs,
   hostOf,
   loginOwner,
   resetDb,
@@ -152,9 +154,23 @@ describe('daily deadline rules', () => {
     })
     await set('A/4', { stageId: stages['in-progress']!.id, deadline: inDays(1) })
 
+    // Emails from setting up (invitations) do not count.
+    await drainJobs()
+    testOutbox.length = 0
     expect(await remindDeadlines(orgId, 'Asia/Kolkata')).toBe(2)
+    // One email for both bids, soonest first.
+    await drainJobs()
+    expect(testOutbox).toHaveLength(1)
+    const mail = testOutbox.splice(0)[0]!
+    expect(mail.to).toBe('bids@acme.test')
+    expect(mail.subject).toBe('2 bids due soon, 1 of them today')
+    expect(mail.text.indexOf('A/2')).toBeLessThan(mail.text.indexOf('A/1'))
+    expect(mail.text).toContain('due today')
+    expect(mail.text).toContain('due in 2 days')
     // The job runs every hour: nothing is sent twice.
     expect(await remindDeadlines(orgId, 'Asia/Kolkata')).toBe(0)
+    await drainJobs()
+    expect(testOutbox).toHaveLength(0)
 
     const list = await request(app)
       .get('/api/notifications')
@@ -168,5 +184,28 @@ describe('daily deadline rules', () => {
     // An extended deadline is reminded about again when it comes close.
     await set('A/1', { deadline: inDays(1) })
     expect(await remindDeadlines(orgId, 'Asia/Kolkata')).toBe(1)
+    await drainJobs()
+    expect(testOutbox.splice(0).map((m) => m.subject)).toEqual(['Bid due tomorrow: A/1'])
+  })
+
+  it('sends no reminder email to someone who switched it off; the bell notice still comes', async () => {
+    const { stages, set } = await setup()
+    const agent = await addUser(ACME, adminToken, 'agent', 'quiet@acme.test')
+    await request(app)
+      .patch('/api/account/email-preferences')
+      .set('Host', ACME)
+      .set(bearer(agent.token))
+      .send({ deadline_reminder: false })
+    await set('A/1', {
+      stageId: stages['in-progress']!.id,
+      assignedAgentId: agent.id,
+      deadline: inDays(0),
+    })
+    // Emails from setting up (invitations) do not count.
+    await drainJobs()
+    testOutbox.length = 0
+    expect(await remindDeadlines(orgId, 'Asia/Kolkata')).toBe(1)
+    await drainJobs()
+    expect(testOutbox).toHaveLength(0)
   })
 })
