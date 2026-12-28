@@ -1,9 +1,15 @@
 import { Router, type Request } from 'express'
-import { createOrganizationSchema, updateOrganizationSchema } from '@tdm/shared'
+import {
+  createOrganizationSchema,
+  errorReportQuerySchema,
+  updateOrganizationSchema,
+} from '@tdm/shared'
+import { z } from 'zod'
 import { db } from '../../db/client'
 import { parse } from '../../lib/validate'
 import { authenticatePlatform, platformAuth } from '../../middleware/auth'
 import type { Actor } from '../users/service'
+import { getErrorReport, listErrorReports, setErrorResolved } from './errors'
 import {
   getOrganizationDetail,
   listOrganizations,
@@ -43,4 +49,18 @@ ownerRouter.post('/organizations/:id/users/:userId/resend-invite', async (req, r
   res.json(
     await resendClientInvite(actorOf(req), req.params.id as string, req.params.userId as string),
   )
+})
+
+// Server errors seen on the live system (lib/error-reports.ts).
+ownerRouter.get('/errors', async (req, res) => {
+  res.json(await listErrorReports(parse(errorReportQuerySchema, req.query)))
+})
+
+ownerRouter.get('/errors/:id', async (req, res) => {
+  res.json(await getErrorReport(req.params.id as string))
+})
+
+ownerRouter.post('/errors/:id/resolve', async (req, res) => {
+  const { resolved } = parse(z.object({ resolved: z.boolean().default(true) }), req.body ?? {})
+  res.json(await setErrorResolved(req.params.id as string, resolved))
 })

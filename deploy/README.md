@@ -100,7 +100,7 @@ chmod 600 .env
 nano .env
 ```
 
-Fill in at least: `BASE_DOMAIN`, `PUBLIC_URL_TEMPLATE`, `DB_PASSWORD`, `JWT_ACCESS_SECRET` and `ENCRYPTION_KEY` (each `openssl rand -hex 32`, two different values), and `MAIL_FROM_ADDRESS`. Keep a copy of `ENCRYPTION_KEY` in your password manager: if it is lost, everyone has to set up two-step login again.
+Fill in at least: `BASE_DOMAIN`, `PUBLIC_URL_TEMPLATE`, `DB_PASSWORD`, `JWT_ACCESS_SECRET` and `ENCRYPTION_KEY` (each `openssl rand -hex 32`, two different values), and `MAIL_FROM_ADDRESS`. Keep a copy of `ENCRYPTION_KEY` in your password manager: if it is lost, everyone has to set up two-step login again. Set `ALERT_EMAILS` to the addresses that should hear about server errors (comma-separated); left empty, the owner panel's owners get them. The errors themselves are listed in the owner panel under Server errors.
 
 The API checks these when it starts and refuses to run with unsafe values (a localhost domain, `http://` links, insecure cookies, a missing or short key), naming each problem.
 
@@ -157,7 +157,7 @@ sudo cp deploy/systemd/tender-manager-api.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now tender-manager-api
 systemctl status tender-manager-api        # should say "active (running)"
-curl -s http://127.0.0.1:4000/api/health   # {"ok":true}
+curl -s http://127.0.0.1:4000/api/health   # {"ok":true,"version":"1.0.0 (abc1234)"}
 ```
 
 Let the `tdm` user restart the API during updates, and nothing else:

@@ -4,6 +4,7 @@ import helmet from 'helmet'
 import { pinoHttp } from 'pino-http'
 import { env } from './config/env'
 import { logger } from './lib/logger'
+import { APP_BUILD } from './lib/version'
 import { errorHandler, notFoundHandler } from './middleware/errors'
 import { workspaceContext } from './middleware/workspace'
 import { accountRouter } from './modules/account/routes'
@@ -19,6 +20,7 @@ import { ownerRouter } from './modules/owner/routes'
 import { reportsRouter } from './modules/reports/routes'
 import { supportRouter } from './modules/support/routes'
 import { dashboardRouter } from './modules/dashboard/routes'
+import { historyRouter } from './modules/history/routes'
 import { searchRouter } from './modules/search/routes'
 import { ticketsRouter } from './modules/tickets/routes'
 import { importProfilesRouter, tendersRouter } from './modules/tenders/routes'
@@ -41,7 +43,7 @@ export function createApp() {
   app.use(cookieParser())
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true })
+    res.json({ ok: true, version: APP_BUILD })
   })
 
   const api = express.Router()
@@ -70,6 +72,7 @@ export function createApp() {
   api.use('/assets', assetsRouter)
   api.use('/tickets', ticketsRouter)
   api.use('/search', searchRouter)
+  api.use('/history', historyRouter)
   // Public: customers raise service requests without signing in.
   api.use('/support', supportRouter)
   api.use('/reports', reportsRouter)

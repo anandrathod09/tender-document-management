@@ -148,6 +148,13 @@
       "when": 1798470874472,
       "tag": "0020_notification_file",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1798482151365,
+      "tag": "0021_error_reports_and_history",
+      "breakpoints": true
     }
   ]
 }

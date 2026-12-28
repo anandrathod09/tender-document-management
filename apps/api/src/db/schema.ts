@@ -287,6 +287,43 @@ export const refreshTokens = mysqlTable(
 )
 
 /** Who did what. organization_id is empty for platform-only events. */
+/**
+ * Unexpected errors on the server (a failed request, a background job that
+ * gave up, a scheduled task), one row per kind of error with how often it
+ * happened. The owner panel lists them and the team gets an email alert.
+ * No request bodies are kept, only where it happened.
+ */
+export const errorReports = mysqlTable(
+  'error_reports',
+  {
+    id: id(),
+    /** Same error, same place: the same row. */
+    fingerprint: varchar('fingerprint', { length: 64 }).notNull().unique(),
+    source: mysqlEnum('source', ['request', 'job', 'scheduler', 'process']).notNull(),
+    /** e.g. "GET /api/tenders/:id" or "Background job: email.send". */
+    whereLabel: varchar('where_label', { length: 300 }).notNull(),
+    /** The client it last happened for, if any. */
+    organizationId: varchar('organization_id', { length: 36 }).references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    name: varchar('name', { length: 100 }).notNull(),
+    message: varchar('message', { length: 1000 }).notNull(),
+    stack: text('stack'),
+    /** Where it last happened: method and path, job type, client, user. */
+    context: json('context').$type<Record<string, unknown>>(),
+    /** App version (and commit) when it last happened. */
+    version: varchar('version', { length: 40 }).notNull(),
+    count: int('count').notNull().default(1),
+    firstSeenAt: datetime('first_seen_at', { mode: 'date', fsp: 3 }).notNull(),
+    lastSeenAt: datetime('last_seen_at', { mode: 'date', fsp: 3 }).notNull(),
+    alertedAt: datetime('alerted_at', { mode: 'date', fsp: 3 }),
+    /** Marked fixed in the owner panel; happening again opens it again. */
+    resolvedAt: datetime('resolved_at', { mode: 'date', fsp: 3 }),
+  },
+  (t) => [index('error_reports_last_seen_idx').on(t.resolvedAt, t.lastSeenAt)],
+)
+export type ErrorReport = typeof errorReports.$inferSelect
+
 export const auditLog = mysqlTable(
   'audit_log',
   {
@@ -424,7 +461,11 @@ export const tenderStageHistory = mysqlTable(
     changedBy: varchar('changed_by', { length: 36 }).references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('tender_stage_history_tender_idx').on(t.organizationId, t.tenderId, t.createdAt)],
+  (t) => [
+    index('tender_stage_history_tender_idx').on(t.organizationId, t.tenderId, t.createdAt),
+    // The History page lists every move in a workspace, newest first.
+    index('tender_stage_history_org_created_idx').on(t.organizationId, t.createdAt),
+  ],
 )
 
 export const importRuns = mysqlTable(
@@ -779,7 +820,10 @@ export const ticketUpdates = mysqlTable(
     userId: varchar('user_id', { length: 36 }).references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('ticket_updates_ticket_idx').on(t.organizationId, t.ticketId, t.createdAt)],
+  (t) => [
+    index('ticket_updates_ticket_idx').on(t.organizationId, t.ticketId, t.createdAt),
+    index('ticket_updates_org_created_idx').on(t.organizationId, t.createdAt),
+  ],
 )
 
 // ---------------------------------------------------------------------------

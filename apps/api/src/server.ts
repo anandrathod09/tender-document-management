@@ -1,6 +1,7 @@
 import { createApp } from './app'
 import { env } from './config/env'
 import { pool } from './db/client'
+import { reportError } from './lib/error-reports'
 import { logger } from './lib/logger'
 import { startWorker } from './modules/jobs/queue'
 import { startScheduler } from './modules/jobs/scheduler'
@@ -27,6 +28,21 @@ async function shutdown(signal: string) {
   })
   setTimeout(() => process.exit(1), 10_000).unref()
 }
+
+// A promise nobody waited for failed: record it and carry on.
+process.on('unhandledRejection', (reason) => {
+  logger.error({ err: reason }, 'Unhandled promise rejection')
+  void reportError(reason, 'process', { where: 'Unhandled promise rejection' })
+})
+// Anything else that escaped: record it, then stop (the process manager
+// starts the API again), because the process may be in a broken state.
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'Uncaught exception')
+  setTimeout(() => process.exit(1), 3_000).unref()
+  void reportError(err, 'process', { where: 'Server crash (uncaught exception)' }).finally(() =>
+    process.exit(1),
+  )
+})
 
 process.on('SIGINT', () => void shutdown('SIGINT'))
 process.on('SIGTERM', () => void shutdown('SIGTERM'))

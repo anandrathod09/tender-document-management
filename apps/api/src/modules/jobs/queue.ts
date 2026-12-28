@@ -19,6 +19,14 @@ export function registerJob(type: string, handler: Handler) {
   handlers.set(type, handler)
 }
 
+type FailureListener = (err: unknown, job: Job) => Promise<void>
+let failureListener: FailureListener | null = null
+
+/** Called when a job fails for the last time (lib/error-reports.ts records it). */
+export function onJobFailed(listener: FailureListener) {
+  failureListener = listener
+}
+
 export interface EnqueueOptions {
   organizationId?: string | null
   runAt?: Date
@@ -108,6 +116,7 @@ async function runJob(job: Job): Promise<void> {
             },
       )
       .where(eq(jobs.id, job.id))
+    if (final && failureListener) await failureListener(err, job)
   }
 }
 

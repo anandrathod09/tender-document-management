@@ -11,6 +11,7 @@ import {
 } from '../../db/schema'
 import { writeAudit } from '../../lib/audit'
 import { addDays, todayIn } from '../../lib/dates'
+import { reportError } from '../../lib/error-reports'
 import { logger } from '../../lib/logger'
 import { registerJob } from '../jobs/queue'
 import { deadlineReminderEmail, emailUser, type DeadlineReminder } from '../notifications/emails'
@@ -241,6 +242,7 @@ export async function sweepAllOrganizations(now = new Date()): Promise<void> {
       }
     } catch (err) {
       logger.error({ err, orgId: org.id }, 'Deadline sweep failed')
+      await reportError(err, 'scheduler', { where: 'Deadline sweep', organizationId: org.id })
     }
   }
 }

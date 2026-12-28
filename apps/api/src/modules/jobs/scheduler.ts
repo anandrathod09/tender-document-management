@@ -1,4 +1,5 @@
 import { db } from '../../db/client'
+import { reportError } from '../../lib/error-reports'
 import { logger } from '../../lib/logger'
 import { runBillingChecks } from '../billing/service'
 import { purgeDeletedFiles } from '../files/service'
@@ -29,7 +30,10 @@ export async function scheduleRecurringJobs(now = new Date()): Promise<void> {
 
 export function startScheduler(): () => void {
   const tick = () =>
-    scheduleRecurringJobs().catch((err) => logger.error({ err }, 'Scheduler error'))
+    scheduleRecurringJobs().catch(async (err) => {
+      logger.error({ err }, 'Scheduler error')
+      await reportError(err, 'scheduler', { where: 'Queueing the recurring jobs' })
+    })
   void tick()
   const timer = setInterval(() => void tick(), 5 * 60_000)
   return () => clearInterval(timer)

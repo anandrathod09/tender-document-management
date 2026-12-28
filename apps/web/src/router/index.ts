@@ -170,6 +170,11 @@ function tenantRoutes(): RouteRecordRaw[] {
           component: () => import('@/features/billing/BillingPage.vue'),
           meta: { title: 'Billing', permission: PERMISSIONS.SETTINGS_MANAGE },
         },
+        {
+          path: 'history',
+          component: () => import('@/features/history/HistoryPage.vue'),
+          meta: { title: 'History', permission: PERMISSIONS.SETTINGS_MANAGE },
+        },
       ],
     },
     notFoundRoute,
@@ -224,6 +229,16 @@ function ownerRoutes(): RouteRecordRaw[] {
           path: 'revenue',
           component: () => import('@/features/owner/RevenuePage.vue'),
           meta: { title: 'Revenue' },
+        },
+        {
+          path: 'errors',
+          component: () => import('@/features/owner/ErrorsPage.vue'),
+          meta: { title: 'Server errors' },
+        },
+        {
+          path: 'errors/:id',
+          component: () => import('@/features/owner/ErrorPage.vue'),
+          meta: { title: 'Server error' },
         },
       ],
     },

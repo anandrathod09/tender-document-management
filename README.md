@@ -111,6 +111,12 @@ Change it with each release, numbered MAJOR.MINOR.PATCH:
 
 `npm version patch --no-git-tag-version` (or `minor` / `major`) in the root folder changes it, together with `package-lock.json`.
 
+## Server errors and alerts
+
+Unexpected errors on the server are recorded in the `error_reports` table and listed in the owner panel under **Server errors**. That covers requests that end in a 500, background jobs that fail for the last time, the scheduled tasks, and anything that escapes (unhandled promise rejections, crashes). The same error in the same place is one row with a count and "last seen", so a busy error does not flood the list. Only where it happened and who for is kept (method and path, client, user, job), never request bodies or query strings.
+
+Each new error is emailed to `ALERT_EMAILS` (comma-separated), or to the owner panel's active owners when that is empty. Another email goes out only if it is still happening six hours later, or if it comes back after it was marked as fixed, and never more than 20 an hour. A failing email job is recorded but not emailed about. `GET /api/health` also returns the running version.
+
 ## Rules for client data
 
 - Every table holding a client's data has `organization_id`.

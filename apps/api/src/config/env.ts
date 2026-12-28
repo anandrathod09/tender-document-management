@@ -46,6 +46,18 @@ const schema = z.object({
   SMTP_PASS: z.string().optional(),
   MAIL_FROM_ADDRESS: z.email(),
   PRODUCT_NAME: z.string().min(1).default('Tender Manager'),
+  // Who gets an email when something goes wrong on the server (comma-separated).
+  // Empty: the owner panel's active owners.
+  ALERT_EMAILS: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.email('ALERT_EMAILS: each address must be a valid email'))),
 
   // Where uploaded files are kept: "local" (a folder on this server) or "s3"
   // (Amazon S3, Cloudflare R2, DigitalOcean Spaces, Backblaze B2, MinIO...).

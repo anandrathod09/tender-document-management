@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express'
 import { MulterError } from 'multer'
+import { reportError, routePattern } from '../lib/error-reports'
 import { AppError } from '../lib/errors'
 import { logger } from '../lib/logger'
 
@@ -42,5 +43,14 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   }
 
   logger.error({ err, method: req.method, url: req.originalUrl }, 'Unhandled error')
+  const path = req.originalUrl.split('?')[0]!
+  void reportError(err, 'request', {
+    where: `${req.method} ${routePattern(path)}`,
+    organizationId: req.tenantAuth?.org.id ?? (req.ctx?.kind === 'tenant' ? req.ctx.org.id : null),
+    method: req.method,
+    path,
+    userId: req.tenantAuth?.user.id ?? null,
+    platformUserId: req.platformAuth?.user.id ?? null,
+  })
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } })
 }

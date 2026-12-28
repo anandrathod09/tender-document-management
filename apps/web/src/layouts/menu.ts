@@ -1,10 +1,12 @@
 import {
   BarChart3,
+  Bug,
   Building2,
   CreditCard,
   FileText,
   FolderOpen,
   HardDrive,
+  History,
   IndianRupee,
   Landmark,
   LayoutDashboard,
@@ -138,6 +140,12 @@ export function tenantMenu(
           icon: CreditCard,
           permission: PERMISSIONS.SETTINGS_MANAGE,
         },
+        {
+          label: 'History',
+          to: '/history',
+          icon: History,
+          permission: PERMISSIONS.SETTINGS_MANAGE,
+        },
       ],
     },
   ]
@@ -150,6 +158,7 @@ export const ownerMenu: MenuGroup[] = [
       { label: 'Clients', to: '/organizations', icon: Building2 },
       { label: 'Revenue', to: '/revenue', icon: IndianRupee },
       { label: 'Plans', to: '/plans', icon: CreditCard },
+      { label: 'Server errors', to: '/errors', icon: Bug },
     ],
   },
 ]
