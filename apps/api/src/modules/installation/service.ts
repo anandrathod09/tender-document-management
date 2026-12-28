@@ -297,7 +297,7 @@ export async function listEngineers(orgId: string) {
 export async function notifyInstallationManagers(
   tx: DbOrTx,
   auth: TenantAuth,
-  n: { type: string; title: string; body: string; link: string },
+  n: { type: string; title: string; body: string; link: string; fileId?: string },
   quietMinutes = 0,
 ) {
   const managers = await tx

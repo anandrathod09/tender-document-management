@@ -89,6 +89,7 @@ installationRouter.post(
             title: 'Installation document uploaded',
             body: `${tender.referenceNo} · ${consignee.name}: ${stored.originalName} · by ${auth.user.name}`,
             link: `/tenders/${tender.id}#consignee-${consignee.id}`,
+            fileId: stored.id,
           },
           15,
         )

@@ -154,7 +154,7 @@ export async function generatePack(packId: string, orgId: string): Promise<void>
     .limit(1)
   if (!pack || pack.status !== 'queued') return
 
-  const link = `/tenders/${pack.tenderId}`
+  const link = `/tenders/${pack.tenderId}#compliance`
   try {
     const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId)).limit(1)
     const [tender] = await db
@@ -272,8 +272,9 @@ export async function generatePack(packId: string, orgId: string): Promise<void>
         userId: pack.requestedBy,
         type: 'compliance.ready',
         title: 'Compliance PDF is ready',
-        body: `${tender.referenceNo}: ${result.pageCount} pages${warnings.length ? `, ${warnings.length} note(s)` : ''}`,
+        body: `${tender.referenceNo}: ${result.pageCount} page${result.pageCount === 1 ? '' : 's'}${warnings.length ? `, ${warnings.length} note(s)` : ''}`,
         link,
+        fileId: file.id,
       })
     })
   } catch (err) {

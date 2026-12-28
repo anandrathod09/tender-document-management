@@ -24,7 +24,8 @@ const { isExpanded, isHovered, isMobileOpen, closeMobile } = provideSidebar()
       <AppHeader />
       <main class="mx-auto max-w-(--breakpoint-2xl) p-4 md:p-6">
         <PlanBanner />
-        <RouterView />
+        <!-- A new id (another tender, another ticket) opens the page afresh. -->
+        <RouterView :key="String($route.params.id ?? '')" />
       </main>
     </div>
   </div>

@@ -2,7 +2,7 @@ import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm'
 import type { NotificationList } from '@tdm/shared'
 import { db, type DbOrTx } from '../../db/client'
 import { orgWhere } from '../../db/scope'
-import { notifications } from '../../db/schema'
+import { files, notifications } from '../../db/schema'
 import type { TenantAuth } from '../../types/express'
 
 export interface NewNotification {
@@ -12,6 +12,8 @@ export interface NewNotification {
   title: string
   body?: string | null
   link?: string | null
+  /** The file the notice is about, offered as a download in the bell. */
+  fileId?: string | null
 }
 
 /** Adds an in-app notification. Pass the transaction of the change that causes it. */
@@ -23,14 +25,17 @@ export async function notify(conn: DbOrTx, n: NewNotification): Promise<void> {
     title: n.title.slice(0, 200),
     body: n.body?.slice(0, 500) ?? null,
     link: n.link ?? null,
+    fileId: n.fileId ?? null,
   })
 }
 
 export async function listNotifications(auth: TenantAuth): Promise<NotificationList> {
   const mine = orgWhere(notifications, auth.org.id, eq(notifications.userId, auth.user.id))
+  // A file deleted since then is no longer offered.
   const rows = await db
-    .select()
+    .select({ n: notifications, fileId: files.id })
     .from(notifications)
+    .leftJoin(files, and(eq(files.id, notifications.fileId), isNull(files.deletedAt)))
     .where(mine)
     .orderBy(desc(notifications.createdAt))
     .limit(30)
@@ -39,14 +44,15 @@ export async function listNotifications(auth: TenantAuth): Promise<NotificationL
     .from(notifications)
     .where(and(mine, isNull(notifications.readAt)))
   return {
-    items: rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      title: r.title,
-      body: r.body,
-      link: r.link,
-      read: r.readAt !== null,
-      createdAt: r.createdAt.toISOString(),
+    items: rows.map(({ n, fileId }) => ({
+      id: n.id,
+      type: n.type,
+      title: n.title,
+      body: n.body,
+      link: n.link,
+      fileId,
+      read: n.readAt !== null,
+      createdAt: n.createdAt.toISOString(),
     })),
     unread: unread?.n ?? 0,
   }

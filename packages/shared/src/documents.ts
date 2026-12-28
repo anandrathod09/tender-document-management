@@ -235,6 +235,8 @@ export interface NotificationSummary {
   title: string
   body: string | null
   link: string | null
+  /** A file the notice is about (a ready PDF, an uploaded document), downloadable from the bell. */
+  fileId: string | null
   read: boolean
   createdAt: string
 }

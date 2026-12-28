@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, ExternalLink, History, RefreshCw } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { CompanySummary, FileSummary, TenderDetail } from '@tdm/shared'
 import { PERMISSIONS } from '@tdm/shared/permissions'
@@ -13,6 +13,7 @@ import { api, errorMessage } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useWorkflowStore } from '@/stores/workflow'
 import { formatDateTime } from '@/utils/format'
+import { scrollToHash } from '@/utils/scrollToHash'
 import { deadlineHint, formatDeadline, formatINR } from '@/utils/tenders'
 import AssignPanel from './AssignPanel.vue'
 import CompanyPanel from './CompanyPanel.vue'
@@ -68,6 +69,12 @@ onMounted(async () => {
     .get<CompanySummary[]>('/companies')
     .then((r) => (companies.value = r.data))
     .catch(() => undefined)
+})
+
+// A link from a notification can point at a section (#compliance, #consignee-…):
+// go there once the tender is shown, and again if the link changes.
+watch([() => route.hash, () => tender.value?.id], ([hash, tenderId]) => {
+  if (hash && tenderId) void nextTick(() => scrollToHash(hash))
 })
 
 function onChanged(updated: TenderDetail) {

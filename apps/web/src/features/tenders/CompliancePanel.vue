@@ -56,7 +56,7 @@ const act = (fn: () => Promise<void>) => fn().catch((err) => (error.value = erro
 </script>
 
 <template>
-  <UiCard title="Compliance Documents">
+  <UiCard id="compliance" title="Compliance Documents">
     <template v-if="canMake" #header>
       <UiButton size="xs" :disabled="!companies.some((c) => c.isActive)" @click="modalOpen = true">
         <FileStack class="size-4" aria-hidden="true" /> Generate PDF

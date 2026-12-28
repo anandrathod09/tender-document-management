@@ -74,7 +74,7 @@ const act = (fn: () => Promise<void>) => fn().catch((err) => (error.value = erro
 </script>
 
 <template>
-  <UiCard title="Tender Documents">
+  <UiCard id="documents" title="Tender Documents">
     <template v-if="canAdd" #header>
       <label
         class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md bg-blue-500 px-3 text-xs text-white hover:bg-blue-600"

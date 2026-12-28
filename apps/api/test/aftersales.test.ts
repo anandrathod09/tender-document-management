@@ -328,9 +328,15 @@ describe('installation reports, assets, tickets and reports', () => {
       .get('/api/notifications')
       .set('Host', ACME)
       .set(bearer(adminToken))
-    expect(
-      notes.body.items.filter((n: { type: string }) => n.type === 'installation.document'),
-    ).toHaveLength(1)
+    const uploadNotes = notes.body.items.filter(
+      (n: { type: string }) => n.type === 'installation.document',
+    )
+    expect(uploadNotes).toHaveLength(1)
+    // Opens that consignee on the tender page; the file it names can be downloaded from the bell.
+    expect(uploadNotes[0]).toMatchObject({
+      link: `/tenders/${tenderId}#consignee-${mine!.id}`,
+      fileId: up.body.id,
+    })
     // Not onto someone else's consignee.
     const foreign = await request(app)
       .post(url(theirs!.id))
@@ -364,6 +370,14 @@ describe('installation reports, assets, tickets and reports', () => {
       request(app).delete(`/api/files/${up.body.id}`).set('Host', ACME).set(bearer(token))
     expect((await del(other.token)).status).toBe(404)
     expect((await del(engineer.token)).status).toBe(204)
+    // A deleted file is no longer offered for download in the bell.
+    const after = await request(app)
+      .get('/api/notifications')
+      .set('Host', ACME)
+      .set(bearer(adminToken))
+    expect(
+      after.body.items.find((n: { type: string }) => n.type === 'installation.document').fileId,
+    ).toBeNull()
   })
 
   it('refuses units or consignees that belong to another report', async () => {

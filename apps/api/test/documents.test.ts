@@ -299,7 +299,9 @@ describe('companies, documents and compliance PDFs', () => {
     expect(notes.body.unread).toBe(1)
     expect(notes.body.items[0]).toMatchObject({
       type: 'compliance.ready',
-      link: `/tenders/${tenderId}`,
+      // Opens the compliance section of the tender, and the PDF can be downloaded from the bell.
+      link: `/tenders/${tenderId}#compliance`,
+      fileId: pack.file!.id,
     })
     await request(app)
       .post('/api/notifications/read')

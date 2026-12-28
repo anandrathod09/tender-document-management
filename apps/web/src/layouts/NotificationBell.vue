@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Bell } from 'lucide-vue-next'
+import { Bell, Download, LoaderCircle } from 'lucide-vue-next'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { NotificationList, NotificationSummary } from '@tdm/shared'
-import { api } from '@/services/api'
+import { api, errorMessage } from '@/services/api'
+import { downloadFile } from '@/services/files'
+import { scrollToHash } from '@/utils/scrollToHash'
 import { formatDateTime } from '@/utils/format'
 
 const router = useRouter()
@@ -25,14 +27,39 @@ async function markAllRead() {
   list.value = { items: list.value.items.map((n) => ({ ...n, read: true })), unread: 0 }
 }
 
+async function markItemRead(n: NotificationSummary) {
+  if (n.read) return
+  await api.post('/notifications/read', { ids: [n.id] }).catch(() => undefined)
+  n.read = true
+  list.value.unread = Math.max(0, list.value.unread - 1)
+}
+
 async function openItem(n: NotificationSummary) {
   open.value = false
-  if (!n.read) {
-    await api.post('/notifications/read', { ids: [n.id] }).catch(() => undefined)
-    n.read = true
-    list.value.unread = Math.max(0, list.value.unread - 1)
+  await markItemRead(n)
+  if (!n.link) return
+  // Already on that page: the router stays put, so go to the section here.
+  const here = router.currentRoute.value.fullPath === n.link
+  await router.push(n.link)
+  const hash = n.link.split('#')[1]
+  if (here && hash) scrollToHash(`#${hash}`)
+}
+
+// Downloads the file a notice is about (a ready PDF) without leaving the page.
+const downloading = ref<string | null>(null)
+const downloadError = ref<{ id: string; message: string } | null>(null)
+async function download(n: NotificationSummary) {
+  if (!n.fileId || downloading.value) return
+  downloading.value = n.id
+  downloadError.value = null
+  try {
+    await downloadFile(n.fileId)
+    await markItemRead(n)
+  } catch (err) {
+    downloadError.value = { id: n.id, message: errorMessage(err) }
+  } finally {
+    downloading.value = null
   }
-  if (n.link) await router.push(n.link)
 }
 
 function toggle() {
@@ -41,7 +68,10 @@ function toggle() {
 }
 
 function onClickOutside(e: MouseEvent) {
-  if (root.value && !root.value.contains(e.target as Node)) open.value = false
+  // Clicks made by code (the hidden link a download uses) keep the list open.
+  if (!e.isTrusted) return
+  // The path at the time of the click: the clicked icon may already be swapped for a spinner.
+  if (root.value && !e.composedPath().includes(root.value)) open.value = false
 }
 
 onMounted(() => {
@@ -76,7 +106,7 @@ onBeforeUnmount(() => {
 
     <div
       v-if="open"
-      class="absolute right-0 mt-4 w-[340px] max-w-[calc(100vw-2rem)] rounded-2xl border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+      class="fixed inset-x-4 top-18 z-99999 rounded-2xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-4 sm:w-[340px] border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
     >
       <div
         class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-gray-800"
@@ -92,10 +122,15 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <ul class="custom-scrollbar max-h-96 overflow-y-auto">
-        <li v-for="n in list.items" :key="n.id">
+        <li
+          v-for="n in list.items"
+          :key="n.id"
+          class="flex items-start hover:bg-gray-50 dark:hover:bg-white/5"
+        >
           <button
             type="button"
-            class="flex w-full gap-3 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-white/5"
+            class="flex min-w-0 flex-1 gap-3 py-3 pl-4 text-left"
+            :class="n.fileId ? 'pr-2' : 'pr-4'"
             @click="openItem(n)"
           >
             <span
@@ -117,7 +152,29 @@ onBeforeUnmount(() => {
               <span class="mt-0.5 block text-theme-xs text-gray-400">{{
                 formatDateTime(n.createdAt)
               }}</span>
+              <span
+                v-if="downloadError?.id === n.id"
+                class="mt-0.5 block text-theme-xs text-error-600 dark:text-error-400"
+                role="alert"
+                >{{ downloadError.message }}</span
+              >
             </span>
+          </button>
+          <button
+            v-if="n.fileId"
+            type="button"
+            class="mt-2.5 mr-3 flex size-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-white hover:text-brand-600 disabled:opacity-60 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+            :aria-label="`Download the file: ${n.title}`"
+            title="Download"
+            :disabled="downloading === n.id"
+            @click="download(n)"
+          >
+            <LoaderCircle
+              v-if="downloading === n.id"
+              class="size-4 animate-spin"
+              aria-hidden="true"
+            />
+            <Download v-else class="size-4" aria-hidden="true" />
           </button>
         </li>
         <li v-if="!list.items.length" class="px-4 py-8 text-center text-sm text-gray-500">

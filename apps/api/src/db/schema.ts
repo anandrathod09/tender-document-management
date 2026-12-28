@@ -599,6 +599,8 @@ export const notifications = mysqlTable(
     title: varchar('title', { length: 200 }).notNull(),
     body: varchar('body', { length: 500 }),
     link: varchar('link', { length: 255 }),
+    /** The file the notice is about (a ready PDF, an uploaded document), for a direct download. */
+    fileId: varchar('file_id', { length: 36 }).references(() => files.id, { onDelete: 'set null' }),
     readAt: datetime('read_at', { mode: 'date', fsp: 3 }),
     createdAt: createdAt(),
   },
