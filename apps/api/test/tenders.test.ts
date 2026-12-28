@@ -227,6 +227,37 @@ describe('tenders and stages', () => {
     expect(agentAssigns.status).toBe(403)
   })
 
+  it('tenders go only to agents: not engineers, viewers or admins', async () => {
+    const agent = await addUser(ACME, adminToken, 'agent', 'agent@acme.test')
+    const engineer = await addUser(ACME, adminToken, 'engineer', 'eng@acme.test')
+    const viewer = await addUser(ACME, adminToken, 'viewer', 'viewer@acme.test')
+
+    const people = await request(app)
+      .get('/api/tenders/assignees')
+      .set('Host', ACME)
+      .set(bearer(adminToken))
+    expect((people.body as { id: string }[]).map((p) => p.id)).toEqual([agent.id])
+
+    const assign = (agentId: string) =>
+      request(app)
+        .post(`/api/tenders/${ids['PWD/1']}/assign`)
+        .set('Host', ACME)
+        .set(bearer(adminToken))
+        .send({ agentId })
+    for (const id of [engineer.id, viewer.id]) {
+      const res = await assign(id)
+      expect(res.status).toBe(400)
+      expect(res.body.error.code).toBe('NOT_AN_AGENT')
+    }
+    const bulk = await request(app)
+      .post('/api/tenders/bulk')
+      .set('Host', ACME)
+      .set(bearer(adminToken))
+      .send({ ids: [ids['PWD/2']], action: 'assign', agentId: engineer.id })
+    expect(bulk.status).toBe(400)
+    expect((await assign(agent.id)).status).toBe(200)
+  })
+
   it('won, lost and dropped tenders keep their agent; rejected and reopened ones can be reassigned', async () => {
     const assign = (id: string, agentId: string) =>
       request(app)

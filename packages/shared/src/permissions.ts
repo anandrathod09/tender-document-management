@@ -75,6 +75,18 @@ export function canSeeInstallation(permissions: { has(p: string): boolean }): bo
  */
 export const OWN_TICKET_STATUSES = ['in_progress', 'assigned_to_oem', 'resolved'] as const
 
+/**
+ * People who prepare bids (the Agent role, or a client's own role like it):
+ * they move their own tenders but don't see every tender. Only they can be
+ * assigned a tender; engineers are chosen on the installation after a win.
+ */
+export function isBidAgent(permissions: readonly string[]): boolean {
+  return (
+    permissions.includes(PERMISSIONS.TENDER_MOVE_STAGE) &&
+    !permissions.includes(PERMISSIONS.TENDER_VIEW_ALL)
+  )
+}
+
 export type DefaultRoleKey = 'admin' | 'agent' | 'engineer' | 'viewer'
 
 /** Roles copied into every new client workspace. */

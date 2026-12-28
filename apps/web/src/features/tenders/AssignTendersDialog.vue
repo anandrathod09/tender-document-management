@@ -80,7 +80,7 @@ async function submit() {
   error.value = ''
   selectError.value = ''
   if (!agentId.value) {
-    selectError.value = 'Please select a person'
+    selectError.value = 'Please select an agent'
     return
   }
   const target = agentId.value === NOBODY ? null : agentId.value
@@ -131,15 +131,13 @@ async function submit() {
           class="size-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"
           aria-hidden="true"
         />
-        Loading team members…
+        Loading agents…
       </div>
       <div
         v-else-if="loadError"
         class="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-500/10"
       >
-        <p class="mb-2 text-sm font-medium text-red-800 dark:text-red-300">
-          Failed to load team members
-        </p>
+        <p class="mb-2 text-sm font-medium text-red-800 dark:text-red-300">Failed to load agents</p>
         <p class="mb-3 text-sm text-red-700 dark:text-red-300">{{ loadError }}</p>
         <UiButton size="xs" variant="secondary" @click="fetchPeople(true)">Retry</UiButton>
       </div>
@@ -148,13 +146,13 @@ async function submit() {
         class="rounded-lg border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-500/30 dark:bg-yellow-500/10"
       >
         <p class="mb-1 text-sm font-medium text-yellow-700 dark:text-yellow-300">
-          {{ current ? 'Only the current person is available' : 'No team members available' }}
+          {{ current ? 'Only the current agent is available' : 'No agents available' }}
         </p>
         <p class="text-sm text-yellow-600 dark:text-yellow-300/80">
           {{
             current
-              ? 'The only active team member already has this tender. Invite more people under Users to reassign it.'
-              : 'There are no active team members yet. Invite people under Users before assigning tenders.'
+              ? 'The only active agent already has this tender. Invite another agent under Users to reassign it.'
+              : 'Tenders are assigned to agents, and there are none yet. Invite people with the Agent role under Users first. Engineers are chosen on the installation after a tender is won.'
           }}
         </p>
         <UiButton size="xs" variant="secondary" class="mt-2" @click="fetchPeople(true)">
@@ -166,12 +164,12 @@ async function submit() {
       <div v-else class="space-y-3">
         <div class="flex items-center justify-between gap-3">
           <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-            Select Person <span class="text-red-500">*</span>
+            Select Agent <span class="text-red-500">*</span>
           </span>
           <span
             class="rounded bg-blue-100 px-2 py-1 text-xs text-blue-800 dark:bg-blue-500/20 dark:text-blue-300"
           >
-            {{ available.length }} {{ available.length === 1 ? 'Person' : 'People' }} Available
+            {{ available.length }} {{ available.length === 1 ? 'Agent' : 'Agents' }} Available
           </span>
         </div>
 
@@ -189,17 +187,17 @@ async function submit() {
             Phone: {{ current.phone }}
           </p>
           <p class="mt-1 text-xs text-amber-600 dark:text-amber-300/80">
-            {{ many ? 'These tenders are' : 'This tender is' }} already assigned to this person.
-            Choose someone else to reassign {{ many ? 'them' : 'it' }}.
+            {{ many ? 'These tenders are' : 'This tender is' }} already assigned to this agent.
+            Choose another agent to reassign {{ many ? 'them' : 'it' }}.
           </p>
         </div>
 
         <UiSelect
           v-model="agentId"
-          label="Person"
+          label="Agent"
           class="[&>label]:sr-only"
           :options="options"
-          placeholder="-- Select a person --"
+          placeholder="-- Select an agent --"
           :error="selectError"
           required
         />
@@ -209,7 +207,7 @@ async function submit() {
           class="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-500/30 dark:bg-blue-500/10"
         >
           <p class="mb-1 text-sm font-medium text-blue-800 dark:text-blue-300">
-            New Person to Assign:
+            New Agent to Assign:
           </p>
           <p class="text-sm text-blue-700 dark:text-blue-300">
             {{ chosen.name }} ({{ chosen.email }})
@@ -235,7 +233,7 @@ async function submit() {
         optional
         :maxlength="1000"
         placeholder="Enter any notes about this assignment (optional)..."
-        hint="These notes are sent to the assigned person with the notification."
+        hint="These notes are sent to the agent with the notification."
       />
 
       <TenderBatchList

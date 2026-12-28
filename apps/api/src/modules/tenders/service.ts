@@ -34,6 +34,7 @@ import {
   type TenderConsigneeSummary,
   type TenderSummary,
   type UpdateTenderInput,
+  isBidAgent,
   tenderListQuerySchema,
 } from '@tdm/shared'
 import type { z } from 'zod'
@@ -621,12 +622,18 @@ export async function updateTender(auth: TenantAuth, id: string, input: UpdateTe
 async function assigneeName(tx: DbOrTx, orgId: string, agentId: string | null) {
   if (!agentId) return null
   const [agent] = await tx
-    .select({ name: users.name })
+    .select({ name: users.name, permissions: roles.permissions })
     .from(users)
+    .innerJoin(roles, eq(roles.id, users.roleId))
     .where(orgWhere(users, orgId, eq(users.id, agentId), eq(users.status, 'active')))
     .limit(1)
   if (!agent)
     throw badRequest('USER_NOT_FOUND', 'That user is not an active member of this workspace')
+  if (!isBidAgent(agent.permissions))
+    throw badRequest(
+      'NOT_AN_AGENT',
+      `${agent.name} is not an agent. Tenders are assigned to agents; engineers are chosen on the installation after a win.`,
+    )
   return agent.name
 }
 
@@ -828,11 +835,15 @@ export async function listAssignees(orgId: string): Promise<Assignee[]> {
       email: users.email,
       phone: users.phone,
       role: roles.name,
+      permissions: roles.permissions,
       createdAt: users.createdAt,
     })
     .from(users)
     .innerJoin(roles, eq(roles.id, users.roleId))
     .where(orgWhere(users, orgId, eq(users.status, 'active')))
     .orderBy(asc(users.name))
-  return rows.map(({ createdAt, ...r }) => ({ ...r, memberSince: createdAt.toISOString() }))
+  // Only agents: engineers are chosen on the installation once a tender is won.
+  return rows
+    .filter((r) => isBidAgent(r.permissions))
+    .map(({ createdAt, permissions: _p, ...r }) => ({ ...r, memberSince: createdAt.toISOString() }))
 }

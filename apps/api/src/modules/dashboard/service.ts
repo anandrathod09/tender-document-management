@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gte, isNotNull, sql } from 'drizzle-orm'
 import {
+  isBidAgent,
   PERMISSIONS,
   type AgentBadge,
   type AgentDashboard,
@@ -61,11 +62,7 @@ async function activeAgents(orgId: string) {
     .from(users)
     .innerJoin(roles, eq(roles.id, users.roleId))
     .where(orgWhere(users, orgId, eq(users.status, 'active')))
-  return people.filter(
-    (p) =>
-      p.permissions.includes(PERMISSIONS.TENDER_MOVE_STAGE) &&
-      !p.permissions.includes(PERMISSIONS.TENDER_VIEW_ALL),
-  )
+  return people.filter((p) => isBidAgent(p.permissions))
 }
 
 /**
