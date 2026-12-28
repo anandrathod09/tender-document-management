@@ -33,7 +33,12 @@ const canFilterEngineer = !(
 )
 
 const page = ref<AssetPage | null>(null)
-const q = ref('')
+// ?q=… opens the page already searched (the header search's "See all").
+const q = ref(typeof route.query.q === 'string' ? route.query.q : '')
+watch(
+  () => route.query.q,
+  (v) => (q.value = typeof v === 'string' ? v : ''),
+)
 // ?warranty=expiring_30 opens the page already filtered (links from Reports).
 const fromQuery = String(route.query.warranty ?? '')
 const warranty = ref<WarrantyStatus | ''>(

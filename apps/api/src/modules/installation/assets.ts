@@ -216,6 +216,20 @@ export async function listAssets(auth: TenantAuth, query: Query): Promise<AssetP
   }
 }
 
+/** How many visible units match the filters. */
+export async function countAssets(auth: TenantAuth, query: Partial<Query>): Promise<number> {
+  const today = todayIn(auth.org.timezone)
+  const [r] = await db
+    .select({ n: count() })
+    .from(installedAssets)
+    .innerJoin(installationConsignees, eq(installationConsignees.id, installedAssets.consigneeId))
+    .innerJoin(installationReports, eq(installationReports.id, installationConsignees.reportId))
+    .innerJoin(tenders, eq(tenders.id, installedAssets.tenderId))
+    .leftJoin(users, eq(users.id, installationConsignees.engineerId))
+    .where(baseQuery(auth, query, today))
+  return r?.n ?? 0
+}
+
 /** Every visible unit matching the filters, for the Excel export (capped), in screen order. */
 export async function allAssets(
   auth: TenantAuth,

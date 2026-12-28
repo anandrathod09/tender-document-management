@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { LifeBuoy, Plus, Search } from 'lucide-vue-next'
 import { onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { TicketPage } from '@tdm/shared'
 import { TICKET_PRIORITIES, TICKET_STATUS_LABELS, TICKET_STATUSES } from '@tdm/shared'
 import { PERMISSIONS } from '@tdm/shared/permissions'
@@ -22,13 +22,24 @@ import NewTicketModal from './NewTicketModal.vue'
 import { cap, priorityColor, statusColor, ticketNo } from './ticketUi'
 
 const router = useRouter()
+const route = useRoute()
 /** Handles every ticket; otherwise (engineers) the list holds only their own. */
 const manages = useAuthStore().can(PERMISSIONS.TICKET_MANAGE)
 const page = ref<TicketPage | null>(null)
-const status = ref('open')
+// ?q=… opens the page already searched (the header search), over all tickets, closed ones too.
+const searched = typeof route.query.q === 'string' ? route.query.q : ''
+const status = ref(searched ? '' : 'open')
 const priority = ref('')
 const mine = ref(false)
-const q = ref('')
+const q = ref(searched)
+watch(
+  () => route.query.q,
+  (v) => {
+    if (typeof v !== 'string') return
+    status.value = ''
+    q.value = v
+  },
+)
 const error = ref('')
 const loading = ref(false)
 const creating = ref(false)
