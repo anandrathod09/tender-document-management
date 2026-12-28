@@ -121,6 +121,8 @@ export type InviteUserInput = z.infer<typeof inviteUserSchema>
 export const updateUserSchema = z
   .object({
     name: personName,
+    /** A user still to accept their invitation is sent a fresh one at the new address. */
+    email,
     phone,
     roleId: z.uuid(),
     status: z.enum(['active', 'suspended']),

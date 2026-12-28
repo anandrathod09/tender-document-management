@@ -98,3 +98,52 @@ export async function sendInviteEmail(
     org.id,
   )
 }
+
+/**
+ * Tells someone their sign-in email was changed by an admin. Sent to the old
+ * address, so a change they did not expect does not go unnoticed.
+ */
+export async function sendEmailChangedNotice(
+  conn: DbOrTx,
+  org: Organization,
+  to: { name: string; email: string },
+  newEmail: string,
+): Promise<void> {
+  await queueMail(
+    conn,
+    {
+      to: to.email,
+      fromName: org.name,
+      subject: `Your sign-in email for ${org.name} was changed`,
+      text: [
+        `Hello ${to.name},`,
+        '',
+        `An administrator at ${org.name} changed the email you sign in with to ${newEmail}.`,
+        'From now on, sign in with the new email. Your password stays the same.',
+        '',
+        `If you did not expect this, contact the administrator at ${org.name}.`,
+      ].join('\n'),
+      html: layout({
+        heading: env.PRODUCT_NAME,
+        subheading: `${org.name} · Account change`,
+        color: COLORS.blue,
+        preheader: 'Your sign-in email was changed',
+        body: [
+          `<h2 style="margin:0 0 14px 0;font-size:20px;color:${COLORS.blue};">Hello ${esc(to.name)},</h2>`,
+          p(`An administrator at ${org.name} changed the email you sign in with.`),
+          details(
+            'Your sign-in details',
+            [
+              ['New email', newEmail],
+              ['Sign-in address', workspaceUrl(org.slug)],
+            ],
+            COLORS.blue,
+          ),
+          p('From now on, sign in with the new email. Your password stays the same.'),
+          p(`If you did not expect this, contact the administrator at ${org.name}.`),
+        ].join(''),
+      }),
+    },
+    org.id,
+  )
+}

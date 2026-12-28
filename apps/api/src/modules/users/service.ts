@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { asc, count, eq, ne } from 'drizzle-orm'
+import { and, asc, count, eq, isNull, ne } from 'drizzle-orm'
 import type {
   InviteUserInput,
   RoleSummary,
@@ -10,12 +10,20 @@ import type {
 import { isEngineerRole } from '@tdm/shared'
 import { db, type DbOrTx } from '../../db/client'
 import { orgWhere } from '../../db/scope'
-import { organizations, plans, roles, users, type Organization, type User } from '../../db/schema'
+import {
+  organizations,
+  passwordResets,
+  plans,
+  roles,
+  users,
+  type Organization,
+  type User,
+} from '../../db/schema'
 import { writeAudit } from '../../lib/audit'
 import { badRequest, conflict, isDuplicateKeyError, notFound } from '../../lib/errors'
 import { revokeAllRefreshTokens } from '../auth/service'
 import { clearedTwoFactor } from '../auth/two-factor'
-import { issueInvite, sendInviteEmail } from './invites'
+import { issueInvite, sendEmailChangedNotice, sendInviteEmail } from './invites'
 
 export interface Actor {
   type: 'user' | 'platform'
@@ -234,8 +242,12 @@ export async function resendInvite(org: Organization, actor: Actor, userId: stri
 }
 
 /**
- * Changes a user's name, role or status. A workspace always keeps at least
- * one active admin, and an admin cannot suspend themselves.
+ * Changes a user's name, email, role or status. A workspace always keeps at
+ * least one active admin, and an admin cannot suspend themselves.
+ *
+ * A new email for someone still to accept their invitation gets a fresh
+ * invitation (the old link stops working). Anyone else is told at their old
+ * address, and any password reset link sent there stops working.
  */
 export async function updateUser(
   org: Organization,
@@ -274,24 +286,54 @@ export async function updateUser(
     }
     const statusChanged = targetStatus !== undefined && targetStatus !== user.status
     const suspending = statusChanged && targetStatus === 'suspended'
+    const emailChanged = input.email !== undefined && input.email !== user.email
 
     if (statusChanged && user.status === 'suspended') await assertSeatAvailable(tx, org.id)
 
-    await tx
-      .update(users)
-      .set({
-        ...(input.name !== undefined && { name: input.name }),
-        ...(input.phone !== undefined && { phone: input.phone }),
-        ...(roleChanged && { roleId: newRole.id }),
-        ...(statusChanged && { status: targetStatus }),
-        // Cancel an unused invitation when an invited user is suspended.
-        ...(suspending && { inviteTokenHash: null, inviteExpiresAt: null }),
-        // Existing sessions pick up a new role or end when suspended.
-        ...((roleChanged || statusChanged) && { tokenVersion: user.tokenVersion + 1 }),
-      })
-      .where(orgWhere(users, org.id, eq(users.id, user.id)))
+    try {
+      await tx
+        .update(users)
+        .set({
+          ...(input.name !== undefined && { name: input.name }),
+          ...(emailChanged && { email: input.email }),
+          ...(input.phone !== undefined && { phone: input.phone }),
+          ...(roleChanged && { roleId: newRole.id }),
+          ...(statusChanged && { status: targetStatus }),
+          // Cancel an unused invitation when an invited user is suspended.
+          ...(suspending && { inviteTokenHash: null, inviteExpiresAt: null }),
+          // Existing sessions pick up a new role or end when suspended.
+          ...((roleChanged || statusChanged) && { tokenVersion: user.tokenVersion + 1 }),
+        })
+        .where(orgWhere(users, org.id, eq(users.id, user.id)))
+    } catch (err) {
+      if (isDuplicateKeyError(err)) {
+        throw conflict('EMAIL_TAKEN', 'A user with this email already exists in this workspace')
+      }
+      throw err
+    }
 
     if (suspending) await revokeAllRefreshTokens(tx, 'tenant', user.id)
+
+    if (emailChanged && input.email) {
+      const name = input.name ?? user.name
+      if ((targetStatus ?? user.status) === 'invited') {
+        const inviteUrl = await issueInvite(tx, org, user.id)
+        await sendInviteEmail(tx, org, { name, email: input.email }, inviteUrl)
+      } else if (user.passwordHash) {
+        // A reset link went to the old address: it must not change the password now.
+        await tx
+          .update(passwordResets)
+          .set({ usedAt: new Date() })
+          .where(
+            and(
+              eq(passwordResets.realm, 'tenant'),
+              eq(passwordResets.subjectId, user.id),
+              isNull(passwordResets.usedAt),
+            ),
+          )
+        await sendEmailChangedNotice(tx, org, { name, email: user.email }, input.email)
+      }
+    }
 
     await writeAudit(tx, {
       organizationId: org.id,
@@ -302,6 +344,7 @@ export async function updateUser(
       entityId: user.id,
       details: {
         ...(input.name !== undefined && { name: input.name }),
+        ...(emailChanged && { fromEmail: user.email, toEmail: input.email }),
         ...(roleChanged && { fromRole: currentRole.key, toRole: newRole.key }),
         ...(statusChanged && { fromStatus: user.status, toStatus: targetStatus }),
       },

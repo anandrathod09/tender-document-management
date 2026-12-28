@@ -7,12 +7,13 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { api, errorMessage, fieldErrors } from '@/services/api'
+import { api, errorCode, errorMessage, fieldErrors } from '@/services/api'
 
 const props = defineProps<{ user: UserSummary | null; roles: RoleSummary[]; isSelf: boolean }>()
 const emit = defineEmits<{ close: []; saved: [user: UserSummary] }>()
 
 const name = ref('')
+const email = ref('')
 const roleId = ref('')
 const phone = ref('')
 const errors = ref<Record<string, string>>({})
@@ -20,6 +21,16 @@ const error = ref('')
 const saving = ref(false)
 
 const roleOptions = computed(() => props.roles.map((r) => ({ value: r.id, label: r.name })))
+const emailChanged = computed(
+  () => !!props.user && email.value.trim().toLowerCase() !== props.user.email,
+)
+const emailHint = computed(() => {
+  if (!props.user) return undefined
+  if (!emailChanged.value) return 'The email this person signs in with.'
+  return props.user.status === 'invited'
+    ? 'A new invitation is sent to this email. The old link stops working.'
+    : 'They sign in with this email from now on. We let them know at their old email.'
+})
 /** Engineers need a phone number: admins call them about installations. */
 const phoneRequired = computed(() =>
   isEngineerRole(props.roles.find((r) => r.id === roleId.value)?.permissions ?? []),
@@ -30,6 +41,7 @@ watch(
   (u) => {
     if (!u) return
     name.value = u.name
+    email.value = u.email
     roleId.value = u.role.id
     phone.value = u.phone ?? ''
     errors.value = {}
@@ -47,7 +59,8 @@ async function save(changes: Record<string, string | null>) {
     emit('saved', data)
   } catch (err) {
     errors.value = fieldErrors(err)
-    if (!Object.keys(errors.value).length) error.value = errorMessage(err)
+    if (errorCode(err) === 'EMAIL_TAKEN') errors.value = { email: errorMessage(err) }
+    else if (!Object.keys(errors.value).length) error.value = errorMessage(err)
   } finally {
     saving.value = false
   }
@@ -56,6 +69,7 @@ async function save(changes: Record<string, string | null>) {
 function submit() {
   const changes: Record<string, string | null> = {}
   if (name.value.trim() !== props.user?.name) changes.name = name.value
+  if (emailChanged.value) changes.email = email.value
   if (phone.value.trim() !== (props.user?.phone ?? '')) changes.phone = phone.value.trim() || null
   if (roleId.value !== props.user?.role.id) changes.roleId = roleId.value
   if (!Object.keys(changes).length) return emit('close')
@@ -69,10 +83,13 @@ function submit() {
       <UiAlert v-if="error">{{ error }}</UiAlert>
       <UiInput v-model="name" label="Full name" :error="errors.name" required />
       <UiInput
-        :model-value="user?.email ?? ''"
+        v-model="email"
         label="Email"
-        disabled
-        hint="Email cannot be changed."
+        type="email"
+        autocomplete="off"
+        :error="errors.email"
+        :hint="emailHint"
+        required
       />
       <UiInput
         v-model="phone"

@@ -6,12 +6,14 @@ import {
   bearer,
   createOwner,
   createPlan,
+  drainJobs,
   hostOf,
   loginOwner,
   resetDb,
   setupClient,
   tokenFromInviteUrl,
 } from './helpers'
+import { testOutbox } from '../src/lib/mailer'
 
 const ACME = hostOf('acme')
 
@@ -251,5 +253,85 @@ describe('user management', () => {
       .set('Host', ACME)
       .send({ token: tokenFromInviteUrl(resent.body.inviteUrl), password: 'user-password-123' })
     expect(fresh.status).toBe(200)
+  })
+
+  describe('changing a user email', () => {
+    async function sent() {
+      await drainJobs()
+      const mails = [...testOutbox]
+      testOutbox.length = 0
+      return mails
+    }
+    const patch = (id: string, body: object) =>
+      request(app).patch(`/api/users/${id}`).set('Host', ACME).set(bearer(adminToken)).send(body)
+    const linkToken = (text: string) => /token=([^\s&]+)/.exec(text)![1]!
+
+    it('sends a pending user a fresh invitation at the new address', async () => {
+      const invited = await request(app)
+        .post('/api/users')
+        .set('Host', ACME)
+        .set(bearer(adminToken))
+        .send({ name: 'Ravi', email: 'ravi@wrong.test', roleId: roles.agent!.id })
+      await sent()
+
+      const res = await patch(invited.body.user.id, { email: ' Ravi@Acme.test ' })
+      expect(res.status).toBe(200)
+      expect(res.body.email).toBe('ravi@acme.test')
+      expect(res.body.status).toBe('invited')
+
+      const mails = await sent()
+      expect(mails.map((m) => m.to)).toEqual(['ravi@acme.test'])
+      const old = await request(app)
+        .post('/api/auth/accept-invite')
+        .set('Host', ACME)
+        .send({ token: tokenFromInviteUrl(invited.body.inviteUrl), password: 'user-password-123' })
+      expect(old.status).toBe(400)
+      const fresh = await request(app)
+        .post('/api/auth/accept-invite')
+        .set('Host', ACME)
+        .send({ token: decodeURIComponent(linkToken(mails[0]!.text)), password: 'user-password-123' })
+      expect(fresh.status).toBe(200)
+    })
+
+    it('moves an active user to the new email and tells the old address', async () => {
+      const agent = await inviteAndAccept(adminToken, roles.agent!.id, 'agent@acme.test')
+      await request(app)
+        .post('/api/auth/forgot-password')
+        .set('Host', ACME)
+        .send({ email: 'agent@acme.test' })
+      const resetMail = (await sent()).find((m) => m.to === 'agent@acme.test')!
+
+      expect((await patch(agent.userId, { email: 'agent.new@acme.test' })).status).toBe(200)
+      const mails = await sent()
+      expect(mails.map((m) => m.to)).toEqual(['agent@acme.test'])
+      expect(mails[0]!.text).toContain('agent.new@acme.test')
+
+      // The reset link sent to the old address no longer works.
+      const reset = await request(app)
+        .post('/api/auth/reset-password')
+        .set('Host', ACME)
+        .send({ token: decodeURIComponent(linkToken(resetMail.text)), password: 'brand-new-pass-1' })
+      expect(reset.status).toBe(400)
+
+      const login = (email: string) =>
+        request(app)
+          .post('/api/auth/login')
+          .set('Host', ACME)
+          .send({ email, password: 'user-password-123' })
+      expect((await login('agent@acme.test')).status).toBe(401)
+      expect((await login('agent.new@acme.test')).status).toBe(200)
+      // The session they already have keeps working.
+      expect(
+        (await request(app).get('/api/auth/me').set('Host', ACME).set(bearer(agent.token))).status,
+      ).toBe(200)
+    })
+
+    it('refuses an email another user already has', async () => {
+      const agent = await inviteAndAccept(adminToken, roles.agent!.id, 'agent@acme.test')
+      const res = await patch(agent.userId, { email: 'admin@acme.test' })
+      expect(res.status).toBe(409)
+      expect(res.body.error.code).toBe('EMAIL_TAKEN')
+      expect((await patch(agent.userId, { email: 'not-an-email' })).status).toBe(400)
+    })
   })
 })
