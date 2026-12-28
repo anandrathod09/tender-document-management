@@ -211,6 +211,7 @@ It prints how many clients, users, tenders and files the backup holds. Compare t
 3. Owner panel → Clients → New client: create a test client, open its invitation link, set a password, sign in at `https://<slug>.yourdomain.com`.
 4. Upload an Excel file, open a tender, add a document, download it.
 5. Use "Forgot password?" to check emails arrive (once SMTP is set).
+6. Live notifications: sign in as the admin in one browser and as an agent in another, assign a tender to the agent, and check the agent's bell updates within a couple of seconds without reloading.
 
 ## Moving a client from the old TMS
 
@@ -252,6 +253,8 @@ sudo -iu tdm
 ```
 
 It backs up first, then pulls, installs, builds, runs the database migrations, restarts the API and waits for it to answer. The API is down for a few seconds during the restart. If it fails, the message says where to look.
+
+When `deploy/nginx/tender-manager.conf` changed in the update (for example the live notifications block), copy it again as in step 9 and run `sudo nginx -t && sudo systemctl reload nginx`. Without that block the bell still works, but new notices can arrive late.
 
 ## Moving files to S3 later (optional)
 

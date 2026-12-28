@@ -111,6 +111,11 @@ function tenantRoutes(): RouteRecordRaw[] {
           meta: { title: 'Installation report' },
         },
         {
+          path: 'notifications',
+          component: () => import('@/features/notifications/NotificationsPage.vue'),
+          meta: { title: 'Notifications' },
+        },
+        {
           path: 'assets',
           component: () => import('@/features/assets/AssetsPage.vue'),
           meta: { title: 'Installed assets', permission: PERMISSIONS.ASSET_VIEW },

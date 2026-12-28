@@ -12,6 +12,10 @@ let accessToken: string | null = null
 export function setAccessToken(token: string | null) {
   accessToken = token
 }
+/** For requests made without this client (the live notifications stream). */
+export function getAccessToken(): string | null {
+  return accessToken
+}
 
 let onSessionExpired: (() => void) | null = null
 export function setSessionExpiredHandler(handler: () => void) {

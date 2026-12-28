@@ -243,5 +243,22 @@ export interface NotificationSummary {
 
 export interface NotificationList {
   items: NotificationSummary[]
+  /** Unread notices in all, not just on this page. */
   unread: number
+  /** Notices matching the filter (all, or unread only). */
+  total: number
+  page: number
+  pageSize: number
 }
+
+/** The bell asks for the latest 30; the All notifications page pages through the rest. */
+export const notificationListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(30),
+  /** "1": only the unread ones. */
+  unread: z
+    .enum(['0', '1'])
+    .optional()
+    .transform((v) => v === '1'),
+})
+export type NotificationListQuery = z.output<typeof notificationListQuerySchema>

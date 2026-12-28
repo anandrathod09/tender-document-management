@@ -1,9 +1,14 @@
 import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm'
-import type { NotificationList } from '@tdm/shared'
+import {
+  notificationListQuerySchema,
+  type NotificationList,
+  type NotificationListQuery,
+} from '@tdm/shared'
 import { db, type DbOrTx } from '../../db/client'
 import { orgWhere } from '../../db/scope'
 import { files, notifications } from '../../db/schema'
 import type { TenantAuth } from '../../types/express'
+import { nudge } from './live'
 
 export interface NewNotification {
   organizationId: string
@@ -27,22 +32,31 @@ export async function notify(conn: DbOrTx, n: NewNotification): Promise<void> {
     link: n.link ?? null,
     fileId: n.fileId ?? null,
   })
+  nudge(n.userId)
 }
 
-export async function listNotifications(auth: TenantAuth): Promise<NotificationList> {
+export async function listNotifications(
+  auth: TenantAuth,
+  query: NotificationListQuery = notificationListQuerySchema.parse({}),
+): Promise<NotificationList> {
   const mine = orgWhere(notifications, auth.org.id, eq(notifications.userId, auth.user.id))
+  const shown = query.unread ? and(mine, isNull(notifications.readAt)) : mine
   // A file deleted since then is no longer offered.
   const rows = await db
     .select({ n: notifications, fileId: files.id })
     .from(notifications)
     .leftJoin(files, and(eq(files.id, notifications.fileId), isNull(files.deletedAt)))
-    .where(mine)
-    .orderBy(desc(notifications.createdAt))
-    .limit(30)
+    .where(shown)
+    .orderBy(desc(notifications.createdAt), desc(notifications.id))
+    .limit(query.pageSize)
+    .offset((query.page - 1) * query.pageSize)
   const [unread] = await db
     .select({ n: count() })
     .from(notifications)
     .where(and(mine, isNull(notifications.readAt)))
+  const [total] = query.unread
+    ? [unread]
+    : await db.select({ n: count() }).from(notifications).where(mine)
   return {
     items: rows.map(({ n, fileId }) => ({
       id: n.id,
@@ -55,6 +69,9 @@ export async function listNotifications(auth: TenantAuth): Promise<NotificationL
       createdAt: n.createdAt.toISOString(),
     })),
     unread: unread?.n ?? 0,
+    total: total?.n ?? 0,
+    page: query.page,
+    pageSize: query.pageSize,
   }
 }
 
@@ -72,4 +89,6 @@ export async function markRead(auth: TenantAuth, ids: string[] | 'all'): Promise
         ids === 'all' ? undefined : inArray(notifications.id, ids.length ? ids : ['-']),
       ),
     )
+  // The person's other tabs and devices update their count too.
+  nudge(auth.user.id)
 }

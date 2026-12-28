@@ -1,48 +1,30 @@
 <script setup lang="ts">
 import { Bell, Download, LoaderCircle } from 'lucide-vue-next'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { NotificationList, NotificationSummary } from '@tdm/shared'
-import { api, errorMessage } from '@/services/api'
-import { downloadFile } from '@/services/files'
-import { scrollToHash } from '@/utils/scrollToHash'
-import { formatDateTime } from '@/utils/format'
+import type { NotificationSummary } from '@tdm/shared'
+import { downloadNotice, noticeIcon, openNotice, timeAgo } from '@/features/notifications/noticeUi'
+import { errorMessage } from '@/services/api'
+import { useNotificationsStore } from '@/stores/notifications'
 
+/**
+ * The bell: the latest 30 notices. New ones arrive live (see the
+ * notifications store); "See all" opens the full history.
+ */
 const router = useRouter()
-const list = ref<NotificationList>({ items: [], unread: 0 })
+const store = useNotificationsStore()
+const list = computed(() => store.list)
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
-let timer: ReturnType<typeof setInterval> | undefined
-
-async function load() {
-  try {
-    list.value = (await api.get<NotificationList>('/notifications')).data
-  } catch {
-    // Signed out or offline: keep what we have.
-  }
-}
-
-async function markAllRead() {
-  await api.post('/notifications/read', { ids: 'all' })
-  list.value = { items: list.value.items.map((n) => ({ ...n, read: true })), unread: 0 }
-}
 
 async function markItemRead(n: NotificationSummary) {
-  if (n.read) return
-  await api.post('/notifications/read', { ids: [n.id] }).catch(() => undefined)
-  n.read = true
-  list.value.unread = Math.max(0, list.value.unread - 1)
+  if (!n.read) await store.markRead([n.id]).catch(() => undefined)
 }
 
 async function openItem(n: NotificationSummary) {
   open.value = false
   await markItemRead(n)
-  if (!n.link) return
-  // Already on that page: the router stays put, so go to the section here.
-  const here = router.currentRoute.value.fullPath === n.link
-  await router.push(n.link)
-  const hash = n.link.split('#')[1]
-  if (here && hash) scrollToHash(`#${hash}`)
+  await openNotice(router, n)
 }
 
 // Downloads the file a notice is about (a ready PDF) without leaving the page.
@@ -53,7 +35,7 @@ async function download(n: NotificationSummary) {
   downloading.value = n.id
   downloadError.value = null
   try {
-    await downloadFile(n.fileId)
+    await downloadNotice(n)
     await markItemRead(n)
   } catch (err) {
     downloadError.value = { id: n.id, message: errorMessage(err) }
@@ -62,9 +44,14 @@ async function download(n: NotificationSummary) {
   }
 }
 
+function seeAll() {
+  open.value = false
+  void router.push('/notifications')
+}
+
 function toggle() {
   open.value = !open.value
-  if (open.value) void load()
+  if (open.value) void store.load()
 }
 
 function onClickOutside(e: MouseEvent) {
@@ -75,13 +62,12 @@ function onClickOutside(e: MouseEvent) {
 }
 
 onMounted(() => {
-  void load()
-  // Checks for new notifications every minute (live updates can come later).
-  timer = setInterval(() => void load(), 60_000)
+  // The bell lives as long as the signed-in app, so it starts and stops the live updates.
+  store.start()
   document.addEventListener('click', onClickOutside)
 })
 onBeforeUnmount(() => {
-  clearInterval(timer)
+  store.stop()
   document.removeEventListener('click', onClickOutside)
 })
 </script>
@@ -106,17 +92,22 @@ onBeforeUnmount(() => {
 
     <div
       v-if="open"
-      class="fixed inset-x-4 top-18 z-99999 rounded-2xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-4 sm:w-[340px] border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+      class="fixed inset-x-4 top-18 z-99999 rounded-2xl border border-gray-200 bg-white shadow-theme-lg sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-4 sm:w-[360px] dark:border-gray-800 dark:bg-gray-900"
     >
       <div
         class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-gray-800"
       >
-        <p class="text-sm font-semibold text-gray-800 dark:text-white/90">Notifications</p>
+        <p class="text-sm font-semibold text-gray-800 dark:text-white/90">
+          Notifications
+          <span v-if="list.unread" class="font-normal text-gray-500 dark:text-gray-400">
+            · {{ list.unread }} unread</span
+          >
+        </p>
         <button
           v-if="list.unread"
           type="button"
           class="text-theme-xs font-medium text-brand-500 hover:text-brand-600"
-          @click="markAllRead"
+          @click="store.markRead('all')"
         >
           Mark all as read
         </button>
@@ -125,7 +116,10 @@ onBeforeUnmount(() => {
         <li
           v-for="n in list.items"
           :key="n.id"
-          class="flex items-start hover:bg-gray-50 dark:hover:bg-white/5"
+          :class="[
+            'flex items-start hover:bg-gray-50 dark:hover:bg-white/5',
+            !n.read && 'bg-brand-25 dark:bg-brand-500/5',
+          ]"
         >
           <button
             type="button"
@@ -135,22 +129,32 @@ onBeforeUnmount(() => {
           >
             <span
               :class="[
-                'mt-1.5 size-2 shrink-0 rounded-full',
-                n.read ? 'bg-transparent' : 'bg-brand-500',
+                'flex size-8 shrink-0 items-center justify-center rounded-full',
+                noticeIcon(n.type).tone,
               ]"
               aria-hidden="true"
-            />
-            <span class="min-w-0">
-              <span class="block text-theme-sm font-medium text-gray-800 dark:text-white/90">{{
-                n.title
-              }}</span>
+            >
+              <component :is="noticeIcon(n.type).icon" class="size-4" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-start gap-2">
+                <span
+                  class="min-w-0 flex-1 text-theme-sm font-medium text-gray-800 dark:text-white/90"
+                  >{{ n.title }}</span
+                >
+                <span
+                  v-if="!n.read"
+                  class="mt-1.5 size-2 shrink-0 rounded-full bg-brand-500"
+                  aria-label="Unread"
+                />
+              </span>
               <span
                 v-if="n.body"
                 class="line-clamp-2 block text-theme-xs text-gray-500 dark:text-gray-400"
                 >{{ n.body }}</span
               >
               <span class="mt-0.5 block text-theme-xs text-gray-400">{{
-                formatDateTime(n.createdAt)
+                timeAgo(n.createdAt)
               }}</span>
               <span
                 v-if="downloadError?.id === n.id"
@@ -181,6 +185,13 @@ onBeforeUnmount(() => {
           No notifications yet.
         </li>
       </ul>
+      <button
+        type="button"
+        class="block w-full rounded-b-2xl border-t border-gray-100 px-4 py-3 text-center text-theme-sm font-medium text-brand-500 hover:bg-gray-50 hover:text-brand-600 dark:border-gray-800 dark:hover:bg-white/5"
+        @click="seeAll"
+      >
+        See all notifications
+      </button>
     </div>
   </div>
 </template>
