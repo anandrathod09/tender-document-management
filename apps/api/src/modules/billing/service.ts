@@ -11,8 +11,14 @@ import type {
   PlanInput,
   PriceBreakdown,
   SubscriptionState,
+  SubscriptionStatus,
 } from '@tdm/shared'
-import { billingDetailsSchema, manualPaymentSchema, planSchema } from '@tdm/shared'
+import {
+  billingDetailsSchema,
+  manualPaymentSchema,
+  PLAN_REMINDER_DAYS,
+  planSchema,
+} from '@tdm/shared'
 import type { z } from 'zod'
 import { env } from '../../config/env'
 import { db, type DbOrTx } from '../../db/client'
@@ -211,6 +217,11 @@ async function loadOrg(conn: DbOrTx, orgId: string, lock = false): Promise<Organ
   const [org] = lock ? await q.for('update') : await q
   if (!org) throw notFound()
   return org
+}
+
+/** The reminder banner: read fresh, as the workspace record is cached between requests. */
+export async function getSubscriptionStatus(auth: TenantAuth): Promise<SubscriptionStatus> {
+  return subscriptionStatus(await loadOrg(db, auth.org.id))
 }
 
 export async function getBillingOverview(auth: TenantAuth): Promise<BillingOverview> {
@@ -603,7 +614,21 @@ export async function getPaymentForInvoice(
 // Daily: renewal reminders, and (if turned on) suspension after the grace period
 // ---------------------------------------------------------------------------
 
-const REMINDER_DAYS = 7
+const REMINDER_DAYS = PLAN_REMINDER_DAYS
+
+/** When the plan or trial ends, for the reminder banner. */
+export function subscriptionStatus(
+  org: Pick<Organization, 'status' | 'paidUntil' | 'trialEndsAt'>,
+  now = new Date(),
+): SubscriptionStatus {
+  const sub = subscriptionOf(org, now)
+  return {
+    state: sub.state,
+    endsAt: sub.endsAt?.toISOString() ?? null,
+    graceEndsAt: sub.graceEndsAt?.toISOString() ?? null,
+    daysLeft: sub.endsAt ? Math.ceil((sub.endsAt.getTime() - now.getTime()) / DAY) : null,
+  }
+}
 
 export async function runBillingChecks(
   now = new Date(),

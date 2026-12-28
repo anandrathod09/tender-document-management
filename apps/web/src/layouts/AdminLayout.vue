@@ -2,6 +2,7 @@
 import { provideSidebar } from '@/composables/useSidebar'
 import AppHeader from './AppHeader.vue'
 import AppSidebar from './AppSidebar.vue'
+import PlanBanner from './PlanBanner.vue'
 
 const { isExpanded, isHovered, isMobileOpen, closeMobile } = provideSidebar()
 </script>
@@ -22,6 +23,7 @@ const { isExpanded, isHovered, isMobileOpen, closeMobile } = provideSidebar()
     >
       <AppHeader />
       <main class="mx-auto max-w-(--breakpoint-2xl) p-4 md:p-6">
+        <PlanBanner />
         <RouterView />
       </main>
     </div>

@@ -33,6 +33,7 @@ import {
   quote,
   recordManualPayment,
   startCheckout,
+  getSubscriptionStatus,
   updateBillingDetails,
   updatePlan,
 } from './service'
@@ -53,6 +54,11 @@ billingRouter.use(authenticateTenant, requirePermission(PERMISSIONS.SETTINGS_MAN
 
 billingRouter.get('/', async (req, res) => {
   res.json(await getBillingOverview(tenantAuth(req)))
+})
+
+/** For the reminder banner shown to admins on every page. */
+billingRouter.get('/status', async (req, res) => {
+  res.json(await getSubscriptionStatus(tenantAuth(req)))
 })
 
 billingRouter.put('/details', async (req, res) => {

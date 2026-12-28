@@ -164,6 +164,18 @@ export interface PriceBreakdown {
 
 export type SubscriptionState = 'trial' | 'active' | 'grace' | 'expired'
 
+/** Admins are reminded (by email and in the app) this many days before the plan or trial ends. */
+export const PLAN_REMINDER_DAYS = 7
+
+/** For the reminder banner: when the plan or trial ends, and how many days are left. */
+export interface SubscriptionStatus {
+  state: SubscriptionState
+  endsAt: string | null
+  graceEndsAt: string | null
+  /** Whole days until endsAt (0 = today, negative once it has ended); null when it never ends. */
+  daysLeft: number | null
+}
+
 export interface PaymentSummary extends PriceBreakdown {
   id: string
   plan: { id: string; name: string }

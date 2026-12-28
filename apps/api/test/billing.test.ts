@@ -9,7 +9,7 @@ import { notifications, organizations, payments } from '../src/db/schema'
 import { testOutbox } from '../src/lib/mailer'
 import { addPeriod, financialYear, gstBreakdown } from '../src/modules/billing/gst'
 import { rupeesInWords } from '../src/modules/billing/invoice'
-import { runBillingChecks } from '../src/modules/billing/service'
+import { runBillingChecks, subscriptionStatus } from '../src/modules/billing/service'
 import {
   app,
   bearer,
@@ -443,6 +443,28 @@ describe('billing', () => {
       })
     expect(steal.status).toBe(404)
     expect((await bravo('/billing')).body.payments).toEqual([])
+  })
+
+  it('tells admins in the app how many days are left; agents do not see it', async () => {
+    const soon = new Date(Date.now() + 3 * 86_400_000 - 60_000)
+    await db.update(organizations).set({ trialEndsAt: soon }).where(eq(organizations.id, orgId))
+    const res = await client().get('/billing/status')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      state: 'trial',
+      endsAt: soon.toISOString(),
+      graceEndsAt: expect.any(String),
+      daysLeft: 3,
+    })
+    const agent = await addUser(ACME, adminToken, 'agent', 'agent@acme.test')
+    expect((await client(agent.token).get('/billing/status')).status).toBe(403)
+
+    const ended = subscriptionStatus({
+      status: 'active',
+      paidUntil: new Date(Date.now() - 86_400_000),
+      trialEndsAt: null,
+    })
+    expect(ended).toMatchObject({ state: 'grace', daysLeft: -1 })
   })
 
   it('reminds once before the end, and suspends after the grace period only when turned on', async () => {
