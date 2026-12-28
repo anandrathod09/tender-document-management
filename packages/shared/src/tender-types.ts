@@ -158,14 +158,3 @@ export interface ImportResult {
   skipped: { expired: number; noReference: number; duplicateInFile: number; invalid: number }
   issues: ImportRowIssue[]
 }
-
-export interface DashboardData {
-  /** Tenders per stage type. */
-  counts: Record<StageType, number>
-  upcoming: TenderSummary[]
-  wonValue: number
-  /** Won ÷ (won + lost), or null when nothing has been decided yet. */
-  winRate: number | null
-  /** The latest successful Excel upload. */
-  lastImport: { fileName: string; at: string; created: number } | null
-}

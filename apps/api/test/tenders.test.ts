@@ -156,15 +156,11 @@ describe('tenders and stages', () => {
     expect(won.body).toMatchObject({ awardAmount: 1425000, awardNumber: 'PO-77' })
 
     const dash = await request(app)
-      .get('/api/tenders/dashboard')
+      .get('/api/dashboard/overview')
       .set('Host', ACME)
       .set(bearer(adminToken))
-    expect(dash.body).toMatchObject({ wonValue: 1425000, winRate: 1 })
-    expect(dash.body.counts).toMatchObject({ open: 2, won: 1 })
-    expect(dash.body.upcoming.map((t: { referenceNo: string }) => t.referenceNo)).toEqual([
-      'PWD/1',
-      'PWD/2',
-    ])
+    expect(dash.body.money).toMatchObject({ wonTotal: 1425000, wonCount: 1 })
+    expect(dash.body.performance).toMatchObject({ won: 1, winRate: 1 })
   })
 
   it('assigning moves an open tender to "Assigned"; agents see and move only their tenders', async () => {

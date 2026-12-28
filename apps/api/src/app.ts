@@ -18,6 +18,7 @@ import { assetsRouter, installationRouter } from './modules/installation/routes'
 import { ownerRouter } from './modules/owner/routes'
 import { reportsRouter } from './modules/reports/routes'
 import { supportRouter } from './modules/support/routes'
+import { dashboardRouter } from './modules/dashboard/routes'
 import { ticketsRouter } from './modules/tickets/routes'
 import { importProfilesRouter, tendersRouter } from './modules/tenders/routes'
 import { rolesRouter, usersRouter } from './modules/users/routes'
@@ -70,6 +71,7 @@ export function createApp() {
   // Public: customers raise service requests without signing in.
   api.use('/support', supportRouter)
   api.use('/reports', reportsRouter)
+  api.use('/dashboard', dashboardRouter)
   app.use('/api', api)
 
   app.use(notFoundHandler)

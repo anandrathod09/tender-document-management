@@ -24,7 +24,6 @@ import {
   type AssignTenderInput,
   type BulkTenderActionInput,
   type BulkTenderResult,
-  type DashboardData,
   type MoveTenderInput,
   type StageCount,
   type StageHistoryEntry,
@@ -836,65 +835,4 @@ export async function listAssignees(orgId: string): Promise<Assignee[]> {
     .where(orgWhere(users, orgId, eq(users.status, 'active')))
     .orderBy(asc(users.name))
   return rows.map(({ createdAt, ...r }) => ({ ...r, memberSince: createdAt.toISOString() }))
-}
-
-const UPCOMING_DAYS = 7
-const ACTIVE_TYPES: StageType[] = ['open', 'preparing', 'review']
-
-export async function getDashboard(auth: TenantAuth): Promise<DashboardData> {
-  const orgId = auth.org.id
-  const scope = visibilityScope(auth)
-
-  const byType = await db
-    .select({
-      type: workflowStages.type,
-      n: count(),
-      value: sql<string>`coalesce(sum(${tenders.awardAmount}), 0)`,
-    })
-    .from(tenders)
-    .innerJoin(workflowStages, eq(workflowStages.id, tenders.stageId))
-    .where(orgWhere(tenders, orgId, scope))
-    .groupBy(workflowStages.type)
-
-  const counts = Object.fromEntries(STAGE_TYPES.map((t) => [t, 0])) as Record<StageType, number>
-  let wonValue = 0
-  for (const row of byType) {
-    counts[row.type] = row.n
-    if (row.type === 'won') wonValue = Number(row.value)
-  }
-  const decided = counts.won + counts.lost
-
-  const today = todayIn(auth.org.timezone)
-  const upcoming = await selectSummaries(db)
-    .where(
-      orgWhere(
-        tenders,
-        orgId,
-        scope,
-        inArray(workflowStages.type, ACTIVE_TYPES),
-        gte(tenders.deadline, today),
-        lte(tenders.deadline, addDays(today, UPCOMING_DAYS)),
-      ),
-    )
-    .orderBy(asc(tenders.deadline))
-    .limit(10)
-
-  const [lastImport] = await db
-    .select({
-      fileName: importRuns.fileName,
-      at: importRuns.createdAt,
-      created: importRuns.created,
-    })
-    .from(importRuns)
-    .where(orgWhere(importRuns, orgId, eq(importRuns.status, 'completed')))
-    .orderBy(desc(importRuns.createdAt))
-    .limit(1)
-
-  return {
-    counts,
-    upcoming: upcoming.map(toSummary),
-    wonValue,
-    winRate: decided > 0 ? counts.won / decided : null,
-    lastImport: lastImport ? { ...lastImport, at: lastImport.at.toISOString() } : null,
-  }
 }

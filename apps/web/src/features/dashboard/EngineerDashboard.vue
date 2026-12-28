@@ -18,6 +18,7 @@ import { ENGINEER_STATUS_LABELS } from '@tdm/shared'
 import { ACTION_ICONS } from '@/components/ui/actions'
 import DataTable from '@/components/ui/DataTable.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import EngineerSummary from './EngineerSummary.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { sortLocal, type TableColumn } from '@/components/ui/table'
@@ -145,6 +146,7 @@ const clear = () => {
   <div>
     <PageHeader title="My Assigned Installations" :icon="Wrench" />
     <UiAlert v-if="error" class="mb-4">{{ error }}</UiAlert>
+    <EngineerSummary />
 
     <!-- Two per row on phones, so the counts don't fill the whole first screen. -->
     <div class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">

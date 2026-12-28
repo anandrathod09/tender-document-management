@@ -30,7 +30,6 @@ import {
 import {
   assignTender,
   bulkTenderAction,
-  getDashboard,
   getTenderDetail,
   getVisibleTender,
   listAssignees,
@@ -71,10 +70,6 @@ tendersRouter.get('/', async (req, res) => {
 
 tendersRouter.get('/counts', async (req, res) => {
   res.json(await stageCounts(tenantAuth(req)))
-})
-
-tendersRouter.get('/dashboard', async (req, res) => {
-  res.json(await getDashboard(tenantAuth(req)))
 })
 
 tendersRouter.get('/assignees', requirePermission(PERMISSIONS.TENDER_ASSIGN), async (req, res) => {
