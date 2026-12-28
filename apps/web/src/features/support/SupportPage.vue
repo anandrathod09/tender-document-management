@@ -286,6 +286,60 @@ const card =
                 </dd>
               </div>
             </dl>
+
+            <template v-if="selected.poNumber || selected.poDate">
+              <h3
+                class="mt-5 border-t border-gray-100 pt-4 text-sm font-semibold text-gray-700 dark:border-gray-800 dark:text-gray-300"
+              >
+                Purchase order
+              </h3>
+              <dl class="mt-2 grid grid-cols-2 gap-3 text-sm">
+                <div class="col-span-2 sm:col-span-1">
+                  <dt class="text-gray-500 dark:text-gray-400">PO number</dt>
+                  <dd class="font-medium break-all text-gray-800 dark:text-white/90">
+                    {{ selected.poNumber || '—' }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-gray-500 dark:text-gray-400">PO date</dt>
+                  <dd class="font-medium text-gray-800 dark:text-white/90">
+                    {{ formatDate(selected.poDate) }}
+                  </dd>
+                </div>
+              </dl>
+            </template>
+
+            <template
+              v-if="selected.consigneeName || selected.consigneePhone || selected.consigneeAddress"
+            >
+              <h3
+                class="mt-5 border-t border-gray-100 pt-4 text-sm font-semibold text-gray-700 dark:border-gray-800 dark:text-gray-300"
+              >
+                Consignee
+              </h3>
+              <dl class="mt-2 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt class="text-gray-500 dark:text-gray-400">Name</dt>
+                  <dd class="font-medium wrap-break-word text-gray-800 dark:text-white/90">
+                    {{ selected.consigneeName || '—' }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-gray-500 dark:text-gray-400">Contact number</dt>
+                  <dd class="font-medium whitespace-nowrap text-gray-800 dark:text-white/90">
+                    {{ selected.consigneePhone || '—' }}
+                  </dd>
+                </div>
+                <div class="col-span-2">
+                  <dt class="text-gray-500 dark:text-gray-400">Address</dt>
+                  <dd
+                    class="font-medium wrap-break-word whitespace-pre-line text-gray-800 dark:text-white/90"
+                  >
+                    {{ selected.consigneeAddress || '—' }}
+                  </dd>
+                </div>
+              </dl>
+            </template>
           </div>
 
           <!-- Step 4: the request -->

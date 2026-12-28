@@ -73,10 +73,14 @@ describe('public support page', () => {
       .set(bearer(adminToken))
       .send({
         reportDate: t,
+        poNumber: 'GEMC-5116',
+        poDate: '2026-01-02',
         customerName: 'District Hospital',
+        customerAddress: 'Civil Lines, Nashik',
         consignees: [
           {
             name: 'Stores Officer',
+            phone: '+91 98220 14321',
             engineerId: engineer.id,
             items: [
               {
@@ -129,6 +133,12 @@ describe('public support page', () => {
       warrantyEnd: today().replace(/^(\d{4})/, (y) => String(+y + 3)),
       daysLeft: expect.any(Number),
       warranty: 'in',
+      poNumber: 'GEMC-5116',
+      poDate: '2026-01-02',
+      consigneeName: 'Stores Officer',
+      // Only the last 4 digits: anyone with the serial can open this page.
+      consigneePhone: '•••••• 4321',
+      consigneeAddress: 'Civil Lines, Nashik',
     })
     const old = (await lookup('PRN-1')).body as PublicAsset[]
     expect(old[0]).toMatchObject({ warranty: 'out' })

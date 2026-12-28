@@ -43,12 +43,24 @@ function assertEnabled(org: Organization) {
 }
 
 /** Units with this serial number (main, monitor or CPU), in this client only. */
+/** Keeps only the last 4 digits: the support page is open to anyone with the serial. */
+export function maskPhone(phone: string | null): string | null {
+  const digits = (phone ?? '').replace(/\D/g, '')
+  if (digits.length < 4) return null
+  return `•••••• ${digits.slice(-4)}`
+}
+
 async function findBySerial(conn: DbOrTx, org: Organization, serial: string) {
   const term = serial.trim()
   const rows = await conn
     .select({
       a: installedAssets,
       customerName: installationReports.customerName,
+      customerAddress: installationReports.customerAddress,
+      poNumber: installationReports.poNumber,
+      poDate: installationReports.poDate,
+      consigneeName: installationConsignees.name,
+      consigneePhone: installationConsignees.phone,
       warrantyStart,
       warrantyEnd,
     })
@@ -87,6 +99,11 @@ async function findBySerial(conn: DbOrTx, org: Organization, serial: string) {
       warrantyEnd: end,
       daysLeft: w.daysLeft,
       warranty: w.daysLeft === null ? 'unknown' : w.daysLeft >= 0 ? 'in' : 'out',
+      poNumber: r.poNumber?.trim() || null,
+      poDate: r.poDate ? String(r.poDate).slice(0, 10) : null,
+      consigneeName: r.consigneeName.trim() || null,
+      consigneePhone: maskPhone(r.consigneePhone),
+      consigneeAddress: r.customerAddress?.trim() || null,
     }
     return { asset, tenderId: r.a.tenderId }
   })

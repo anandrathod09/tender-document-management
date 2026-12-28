@@ -406,7 +406,11 @@ export const supportLookupSchema = z.object({
 export const WARRANTY_COVERS = ['in', 'out', 'unknown'] as const
 export type WarrantyCover = (typeof WARRANTY_COVERS)[number]
 
-/** Only what a customer may see: no tender, prices, engineers or contacts. */
+/**
+ * Only what a customer may see: no tender, prices or engineers. The
+ * consignee's phone is cut to its last 4 digits, enough for the customer to
+ * recognise it, as anyone with the serial number can open this page.
+ */
 export interface PublicAsset {
   id: string
   itemName: string
@@ -417,6 +421,12 @@ export interface PublicAsset {
   warrantyEnd: string | null
   daysLeft: number | null
   warranty: WarrantyCover
+  poNumber: string | null
+  poDate: string | null
+  consigneeName: string | null
+  /** e.g. "•••••• 4321"; null when no phone was recorded. */
+  consigneePhone: string | null
+  consigneeAddress: string | null
 }
 
 export const publicTicketSchema = z.object({

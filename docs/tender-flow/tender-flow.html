@@ -90,7 +90,7 @@
     </ol>
   </div>
   <div class="meta">
-    Last updated <strong>19 December 2026</strong>. Describes the default stages; a client can rename stages, add its own, and change who may move where (Manage → Workflow stages). The rules follow each stage's kind, so they keep working after a rename.
+    Last updated <strong>28 December 2026</strong>. Describes the default stages; a client can rename stages, add its own, and change who may move where (Manage → Workflow stages). The rules follow each stage's kind, so they keep working after a rename.
   </div>
 </section>
 
@@ -204,12 +204,12 @@
     <tr><td>Tender documents and compliance letters</td><td class="yes">Yes</td><td>On their tenders</td><td>Documents on their tenders</td><td>Open and download</td></tr>
     <tr><td>Installation report</td><td class="yes">Sets up and edits everything</td><td>Read only on their tenders; the admin can hide it (Manage → Settings)</td><td>Fills rows on their own consignees</td><td>Read only</td></tr>
     <tr><td>Installed assets</td><td class="yes">Yes</td><td>Hidden unless the admin turns it on (Manage → Settings)</td><td>Their own units</td><td>Yes</td></tr>
-    <tr><td>Service tickets</td><td class="yes">Yes</td><td class="no">No</td><td class="yes">Yes</td><td class="no">No</td></tr>
+    <tr><td>Service tickets</td><td class="yes">Yes</td><td class="no">No</td><td>Only those assigned to them</td><td class="no">No</td></tr>
     <tr><td>Reports</td><td class="yes">Yes</td><td>Their own tenders</td><td class="no">No</td><td class="yes">Yes</td></tr>
     <tr><td>Manage pages (settings, users, stages, companies, letters, billing)</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
   </tbody>
 </table>
-<p class="small muted">Every person has their own login. The admin invites them on the Users page and picks their role. Engineers must have a phone number.</p>
+<p class="small muted">Every person has their own login. The admin invites them on the Users page and picks their role. Engineers must have a phone number. The admin can also correct a person's email later: someone who has not accepted yet gets a fresh invitation at the new email, and anyone else is told at their old email.</p>
 
 <h2>3. Tenders arrive</h2>
 <div class="step">
@@ -345,15 +345,16 @@
 <ul>
   <li>From an installed unit, a <strong>service ticket</strong> is raised for a complaint, with its type and priority.</li>
   <li>The ticket moves through <em>New → With OEM → In progress → Resolved → Closed</em>, and can be reopened.</li>
+  <li>The admin assigns each ticket to an engineer. Engineers see only the tickets assigned to them (<em>My Service Tickets</em>): they add updates and move them to In progress, With OEM or Resolved. Closing, reopening, the priority and who it is assigned to stay with the admin.</li>
 </ul>
 </div>
 <div class="step">
 <h3>Support page for customers</h3>
 <ul>
   <li>An admin can turn on a public <strong>support page</strong> (Manage → Settings → Support page) and share its link with customers. No sign-in is needed.</li>
-  <li>The customer enters the serial number from the product's sticker and sees the item and its warranty: <em>In warranty</em>, <em>Out of warranty</em> (service may be chargeable) or <em>Warranty not recorded</em>. Nothing else about the tender is shown.</li>
+  <li>The customer enters the serial number from the product's sticker and sees the item and its warranty: <em>In warranty</em>, <em>Out of warranty</em> (service may be chargeable) or <em>Warranty not recorded</em>. They also see the purchase order (number and date) and the consignee (name, address, and only the last 4 digits of the phone number). Nothing else about the tender is shown.</li>
   <li>They then raise a service request with their name, phone, optional email and the problem, and get a ticket number to keep.</li>
-  <li>The request becomes a service ticket marked <strong>From support page</strong>. Everyone who handles tickets gets a notification, and an email goes to the addresses chosen in Settings (or to the admins).</li>
+  <li>The request becomes a service ticket marked <strong>From support page</strong>. The admins get a notification, and an email goes to the addresses chosen in Settings (or to the admins).</li>
 </ul>
 </div>
 
@@ -425,6 +426,9 @@
 <table>
   <thead><tr><th style="width:22%">Date</th><th>Change</th></tr></thead>
   <tbody>
+    <tr><td>28 Dec 2026</td><td>Engineers now see and work on <strong>only the service tickets assigned to them</strong> (<em>My Service Tickets</em>). The admin creates and assigns tickets, sets the priority, and closes or reopens them.</td></tr>
+    <tr><td>28 Dec 2026</td><td>The admin can <strong>change a user's email</strong> on the Users page. A person who has not accepted their invitation yet gets a fresh one at the new email.</td></tr>
+    <tr><td>28 Dec 2026</td><td>The <strong>support page</strong> also shows the purchase order number and date, and the consignee's name, address and the last 4 digits of their phone.</td></tr>
     <tr><td>19 Dec 2026</td><td>Compliance PDFs: when you change the page order, the page you moved slides to its new place and is highlighted (“Moved to 5”) with <strong>Undo</strong>. Every page you moved stays marked with its old number (“Moved from 7”), and <strong>Reset order</strong> puts all pages back.</td></tr>
     <tr><td>27 Nov 2026</td><td>Emails for the people concerned: when a tender is assigned to an agent (one email for several at once), when an engineer is put on an installation, and when a service ticket is assigned. Each person can turn these off under <strong>My Email Notifications</strong> in their user menu.</td></tr>
     <tr><td>27 Nov 2026</td><td>New <strong>support page</strong> for customers: they check a product's warranty by serial number and raise a service request, which becomes a service ticket and is emailed to the team. Turned on in Manage → Settings.</td></tr>
