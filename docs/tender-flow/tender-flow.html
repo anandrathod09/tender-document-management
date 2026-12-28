@@ -220,6 +220,7 @@
   <li>"This year" means the financial year from 1 April. Weeks start on Monday.</li>
   <li><strong>Search:</strong> the box at the top of every page (or Ctrl+K) finds tenders by reference number, T247 ID, title or buyer; installed units by serial number; and service tickets by number, title or customer. Each person finds only what they are allowed to open: an agent only their own tenders, an engineer only their own units and tickets.</li>
   <li><strong>History</strong> (Manage → History, admins only): who did what in the workspace, newest first and grouped by day. It lists every stage move with its comment, assignments, Excel uploads, installation reports, service ticket updates, users invited or changed, sign-ins, changes to settings, stages, companies and letters, payments and deleted files. Filter by kind, person and dates, or search for a tender, ticket number or name; <em>Open</em> goes to the tender or ticket.</li>
+  <li><strong>Weekly summary email:</strong> every Monday at 8 in the morning (in the client's time zone), everyone who sees all tenders (admins and viewers) gets one email: last week's new tenders, bids sent, won, lost and missed deadlines; the bids due this week with their agent; tenders nobody has picked up; what each agent has in hand; and open service tickets. No email is sent in a week with nothing to report. Each person can turn it off under My Email Notifications.</li>
   <li>In the 7 days before the plan or free trial ends, admins see a reminder at the top of every page with a button to Billing (they can hide it for the day). Once the plan has ended it stays until it is renewed. The same reminder also goes by email.</li>
 </ul>
 </div>
@@ -285,6 +286,16 @@
       <li><span class="chip c-red">Lost</span>: a reason is required.</li>
     </ul>
   </li>
+</ul>
+</div>
+
+<div class="step">
+<h3>Notes on a tender</h3>
+<ul>
+  <li>Every tender has a <strong>Notes</strong> box under its documents, for things the team needs to know: "EMD paid", "waiting for the OEM letter", "call the buyer on Monday". Newest notes are at the top, with who wrote them and when.</li>
+  <li>Type <strong>@</strong> and pick a name to mention someone. Only people who can open the tender are offered: the admins and viewers, its agent and the engineers on its installation. The person mentioned gets a bell notification and an email that opens the note.</li>
+  <li>Admins, agents and engineers can write notes; viewers can read them. People can change or delete their own notes; admins can delete any note. Changing a note tells only the people mentioned for the first time.</li>
+  <li>Notes added, changed or deleted are listed on the History page.</li>
 </ul>
 </div>
 
@@ -416,6 +427,7 @@
     <tr><td>An engineer marks a consignee Completed</td><td>Admins</td></tr>
     <tr><td>An engineer uploads installation documents</td><td>Admins (one notice for a batch of files)</td></tr>
     <tr><td>A compliance PDF is ready, or could not be built</td><td>The person who asked for it</td></tr>
+    <tr><td>Someone names a person with @ in a tender note</td><td>That person (also by email)</td></tr>
   </tbody>
 </table>
 <p>Notices arrive at once, without reloading the page: the bell count goes up and a small pop-up shows the notice for a few seconds, with <strong>Open</strong> (and <strong>Download</strong> for a file). Reading a notice in one tab clears it in the person's other tabs too. <strong>See all notifications</strong> at the bottom of the bell opens the full history, newest first and grouped by day, with a filter for the unread ones.</p>
@@ -442,6 +454,8 @@
 <table>
   <thead><tr><th style="width:22%">Date</th><th>Change</th></tr></thead>
   <tbody>
+    <tr><td>28 Dec 2026</td><td><strong>Notes on a tender</strong>: the team can leave notes on any tender and mention someone with @; they get a notification and an email.</td></tr>
+    <tr><td>28 Dec 2026</td><td><strong>Weekly summary email</strong> every Monday morning for admins and viewers: last week's results, bids due this week, tenders nobody has picked up, each agent's work in hand and open tickets.</td></tr>
     <tr><td>28 Dec 2026</td><td>Tenders are assigned <strong>only to agents</strong>. Engineers, viewers and admins are no longer offered when assigning; the engineer is chosen on the installation after the win.</td></tr>
     <tr><td>28 Dec 2026</td><td>New <strong>History</strong> page for admins (Manage → History): who did what and when, from stage moves and assignments to sign-ins, settings and payments, with filters and search.</td></tr>
     <tr><td>28 Dec 2026</td><td><strong>Live notifications</strong>: new notices appear at once with a short pop-up, and the new <strong>All notifications</strong> page keeps the full history with an unread filter.</td></tr>

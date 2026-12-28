@@ -212,6 +212,12 @@ function sentence(r: Row, names: Map<string, string>): { text: string; note: str
     }
     case 'tender.unassigned':
       return { text: `removed the agent from ${tender}`, note: (d.note as string) || null }
+    case 'tender.note_added':
+      return { text: `added a note on ${tender}`, note: (d.note as string) || null }
+    case 'tender.note_edited':
+      return { text: `changed a note on ${tender}`, note: (d.note as string) || null }
+    case 'tender.note_deleted':
+      return { text: `deleted a note on ${tender}`, note: (d.note as string) || null }
     case 'tenders.imported': {
       const bits = [
         num(d.created) && `${plural(num(d.created), 'new tender')}`,
@@ -347,7 +353,11 @@ function sentence(r: Row, names: Map<string, string>): { text: string; note: str
 }
 
 function linkOf(r: Row): string | null {
-  if (r.tender_id && r.tender_ref) return `/tenders/${r.tender_id}`
+  if (r.tender_id && r.tender_ref) {
+    return r.action.startsWith('tender.note_') && r.action !== 'tender.note_deleted'
+      ? `/tenders/${r.tender_id}#notes`
+      : `/tenders/${r.tender_id}`
+  }
   if (r.ticket_id && r.ticket_number) return `/tickets/${r.ticket_id}`
   if (r.entity === 'user' && r.target_name && !r.action.startsWith('auth.')) return '/users'
   if (r.entity === 'bidding_company') return '/settings/companies'

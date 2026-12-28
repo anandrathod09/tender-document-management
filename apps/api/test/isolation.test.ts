@@ -303,4 +303,34 @@ describe('client data isolation', () => {
     expect((await bravo.post('/import-profiles').send(layout)).status).toBe(201)
     expect((await alpha.get('/import-profiles')).body).toMatchObject([{ id, name: 'Portal' }])
   })
+
+  it("cannot read, write, change or delete another client's tender notes", async () => {
+    await importFile(A, a.adminToken, await workbook({ S: [t247Row('A/1')] }))
+    const aTender = (await listAll(A, a.adminToken)).items[0]!.id
+    const note = await request(app)
+      .post(`/api/tenders/${aTender}/notes`)
+      .set('Host', A)
+      .set(bearer(a.adminToken))
+      .send({ body: 'EMD paid' })
+    expect(note.status).toBe(201)
+    const asBravo = (method: 'get' | 'post' | 'patch' | 'delete', path: string) =>
+      request(app)
+        [method](`/api/tenders/${aTender}/notes${path}`)
+        .set('Host', B)
+        .set(bearer(b.adminToken))
+        .send({ body: 'Hacked' })
+    expect((await asBravo('get', '')).status).toBe(404)
+    expect((await asBravo('post', '')).status).toBe(404)
+    expect((await asBravo('patch', `/${note.body.id}`)).status).toBe(404)
+    expect((await asBravo('delete', `/${note.body.id}`)).status).toBe(404)
+    // Bravo cannot name Alpha's people in its own notes either.
+    await importFile(B, b.adminToken, await workbook({ S: [t247Row('B/1')] }))
+    const bTender = (await listAll(B, b.adminToken)).items[0]!.id
+    const mine = await request(app)
+      .post(`/api/tenders/${bTender}/notes`)
+      .set('Host', B)
+      .set(bearer(b.adminToken))
+      .send({ body: 'hi', mentions: [a.adminId] })
+    expect(mine.body.mentions).toEqual([])
+  })
 })

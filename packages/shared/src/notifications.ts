@@ -10,6 +10,8 @@ export const EMAIL_EVENTS = [
   'deadline_reminder',
   'engineer_assigned',
   'ticket_assigned',
+  'tender_mention',
+  'weekly_summary',
 ] as const
 export type EmailEvent = (typeof EMAIL_EVENTS)[number]
 
@@ -31,6 +33,15 @@ export const EMAIL_EVENT_INFO: Record<EmailEvent, { title: string; description: 
   ticket_assigned: {
     title: 'A service ticket is assigned to me',
     description: 'The ticket number, the problem, the priority and the customer.',
+  },
+  tender_mention: {
+    title: 'Someone names me in a tender note',
+    description: 'The note and the tender it is on, when someone writes @ and your name.',
+  },
+  weekly_summary: {
+    title: 'Weekly summary',
+    description:
+      'Every Monday morning: bids due this week, last week’s results, tenders nobody has picked up and open service tickets.',
   },
 }
 

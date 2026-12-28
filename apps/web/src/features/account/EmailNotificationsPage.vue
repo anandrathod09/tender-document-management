@@ -30,6 +30,10 @@ const events = computed<EmailEvent[]>(() =>
         auth.can(PERMISSIONS.INSTALLATION_OWN) || auth.can(PERMISSIONS.INSTALLATION_MANAGE),
       ],
       ['ticket_assigned', auth.canAny([PERMISSIONS.TICKET_MANAGE, PERMISSIONS.TICKET_OWN])],
+      // Anyone who can open a tender can be named in its notes.
+      ['tender_mention', true],
+      // The Monday summary goes to people who see every tender.
+      ['weekly_summary', auth.can(PERMISSIONS.TENDER_VIEW_ALL)],
     ] as const
   )
     .filter(([, shown]) => shown)

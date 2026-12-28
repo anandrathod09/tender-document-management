@@ -99,6 +99,8 @@ describe('emails for tender events', () => {
       deadline_reminder: true,
       engineer_assigned: true,
       ticket_assigned: true,
+      tender_mention: true,
+      weekly_summary: true,
     } satisfies EmailPreferences)
 
     const off = await request(app)

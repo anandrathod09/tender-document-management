@@ -212,6 +212,10 @@ Role switches take effect on the agent's next request; the menu updates when the
 
 **Event emails.** Three events also send an email (`apps/api/src/modules/notifications/emails.ts`): a tender assigned to you (one email for a bulk assign, listing up to 10 tenders, soonest deadline first, plus any note from the assigner), being made the engineer on consignees (one email per save, listing them), and a service ticket assigned to you. Nobody is emailed about their own action. Each person can switch each email off on **My Email Notifications** (user menu, `/account/notifications`, `GET`/`PATCH /api/account/email-preferences`); all are on by default, and only the events their role can receive are shown. The choice is stored in `users.email_prefs` (event → `false`). The bell notification is sent either way.
 
+**Tender notes.** Notes on a tender (`tender_notes`, `apps/api/src/modules/tenders/notes.ts`, `GET`/`POST /api/tenders/:id/notes`, `PATCH`/`DELETE /api/tenders/:id/notes/:noteId`). Everyone who can see the tender reads them; writing needs `tender.documents` (viewers only read). Authors change their own notes; the author or anyone with `tender.assign` deletes. `@` mentions are sent as user IDs and kept only for people who can open the tender (people with `tender.view_all`, its agent, the engineers on its consignees); they get a `tender.mention` notification and the `tender_mention` email. An edit tells only newly mentioned people. Adds, edits and deletes are written to the audit log and show on History.
+
+**Weekly summary.** `apps/api/src/modules/summary/weekly.ts`. The hourly `summary.weekly` job queues `summary.weekly.send` for each client whose local time is Monday 08:00 or later, once per week (queue key `summary.weekly.send:<org>:<monday>`). It emails each active user with `tender.view_all` who has not turned off `weekly_summary`: last week's new tenders, bids sent, won, lost and missed deadlines, the bids due this week, tenders not picked up, each agent's bids in hand and open tickets. Nothing is sent when every figure is zero.
+
 ## Installation reports
 
 After a tender is won, the admin fills in its **Installation Report** (the old TMS "Hardware Installation Report"): the order details, then one or more **consignees** (delivery locations), each with an engineer.
@@ -413,7 +417,7 @@ The layout and its pieces (header band, button, details box, note) are in `apps/
 
 ## Background jobs
 
-Emails, compliance PDFs, the hourly deadline rules and the daily purge of deleted files run as jobs stored in the MySQL `jobs` table. The API process runs the worker by default (`RUN_WORKER=true`). Several API processes can run safely: each job is claimed by one worker only, and scheduled jobs are queued once per hour or day. Failed jobs are retried with increasing waits.
+Emails, compliance PDFs, the hourly deadline rules, the Monday summary emails and the daily purge of deleted files run as jobs stored in the MySQL `jobs` table. The API process runs the worker by default (`RUN_WORKER=true`). Several API processes can run safely: each job is claimed by one worker only, and scheduled jobs are queued once per hour or day. Failed jobs are retried with increasing waits.
 
 ## Files
 

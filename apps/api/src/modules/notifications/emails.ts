@@ -32,6 +32,8 @@ const WHY: Record<EmailEvent, string> = {
   deadline_reminder: 'a bid assigned to you is due soon',
   engineer_assigned: 'you are made the engineer on an installation',
   ticket_assigned: 'a service ticket is assigned to you',
+  tender_mention: 'someone names you in a tender note',
+  weekly_summary: 'you get the weekly summary',
 }
 
 export async function emailUser(
@@ -214,6 +216,31 @@ export function deadlineReminderEmail(list: DeadlineReminder[]): EventEmail {
     after: more > 0 ? [`And ${more} more.`] : [],
     link: '/tenders?assigned=me',
     linkLabel: 'Open My Tenders',
+  }
+}
+
+/** Someone wrote @ and the person's name in a note on a tender. */
+export function tenderMentionEmail(
+  tender: { id: string; referenceNo: string; title: string; deadline: string },
+  by: string,
+  body: string,
+): EventEmail {
+  const text = body.length > 1000 ? `${body.slice(0, 1000)}…` : body
+  return {
+    subject: `${by} mentioned you on ${tender.referenceNo}`,
+    heading: 'You were mentioned in a note',
+    preheader: text.slice(0, 120),
+    intro: [`${by} mentioned you in a note on this tender:`, `“${text}”`],
+    details: {
+      title: 'Tender',
+      rows: [
+        ['Reference No', tender.referenceNo],
+        ['Title', tender.title],
+        ['Deadline', dateText(tender.deadline)],
+      ],
+    },
+    link: `/tenders/${tender.id}#notes`,
+    linkLabel: 'Open the Note',
   }
 }
 

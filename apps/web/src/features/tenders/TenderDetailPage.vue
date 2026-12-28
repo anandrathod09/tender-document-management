@@ -21,6 +21,7 @@ import CompliancePanel from './CompliancePanel.vue'
 import DocumentsPanel from './DocumentsPanel.vue'
 import InstallationReportView from '@/features/installation/InstallationReportView.vue'
 import MovePanel from './MovePanel.vue'
+import NotesPanel from './NotesPanel.vue'
 
 /**
  * Tender page laid out as in the original TMS: header card, overview and
@@ -291,6 +292,7 @@ const heading = 'text-sm font-semibold tracking-wider text-gray-700 uppercase da
           </UiCard>
 
           <DocumentsPanel :tender-id="tender.id" @changed="tenderDocs = $event" />
+          <NotesPanel :tender-id="tender.id" />
           <CompliancePanel
             v-if="!engineerView"
             :tender="tender"

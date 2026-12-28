@@ -3,6 +3,7 @@ import { reportError } from '../../lib/error-reports'
 import { logger } from '../../lib/logger'
 import { runBillingChecks } from '../billing/service'
 import { purgeDeletedFiles } from '../files/service'
+import '../summary/weekly'
 import '../tenders/deadlines'
 import { enqueue, registerJob } from './queue'
 
@@ -24,6 +25,7 @@ export async function scheduleRecurringJobs(now = new Date()): Promise<void> {
   const hour = now.toISOString().slice(0, 13) // 2026-11-19T07
   const day = now.toISOString().slice(0, 10)
   await enqueue(db, 'deadlines.sweep', {}, { dedupeKey: `deadlines.sweep:${hour}`, maxAttempts: 3 })
+  await enqueue(db, 'summary.weekly', {}, { dedupeKey: `summary.weekly:${hour}`, maxAttempts: 3 })
   await enqueue(db, 'files.purge', {}, { dedupeKey: `files.purge:${day}`, maxAttempts: 3 })
   await enqueue(db, 'billing.daily', {}, { dedupeKey: `billing.daily:${day}`, maxAttempts: 3 })
 }

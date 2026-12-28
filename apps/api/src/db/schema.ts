@@ -468,6 +468,28 @@ export const tenderStageHistory = mysqlTable(
   ],
 )
 
+/**
+ * Notes the team leaves on a tender ("EMD paid", "waiting for the OEM letter").
+ * People named with @ in a note get a notification.
+ */
+export const tenderNotes = mysqlTable(
+  'tender_notes',
+  {
+    id: id(),
+    organizationId: organizationId(),
+    tenderId: varchar('tender_id', { length: 36 })
+      .notNull()
+      .references(() => tenders.id, { onDelete: 'cascade' }),
+    authorId: varchar('author_id', { length: 36 }).references(() => users.id),
+    body: text('body').notNull(),
+    /** IDs of the people named with @ in the note. */
+    mentions: json('mentions').$type<string[]>().notNull(),
+    createdAt: createdAt(),
+    editedAt: datetime('edited_at', { mode: 'date', fsp: 3 }),
+  },
+  (t) => [index('tender_notes_tender_idx').on(t.organizationId, t.tenderId, t.createdAt)],
+)
+
 export const importRuns = mysqlTable(
   'import_runs',
   {

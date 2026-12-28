@@ -9,6 +9,7 @@ import {
   moveTenderSchema,
   PERMISSIONS,
   tenderListQuerySchema,
+  tenderNoteSchema,
   updateTenderSchema,
 } from '@tdm/shared'
 import type { ImportInspectResult } from '@tdm/shared'
@@ -21,6 +22,7 @@ import { listPacks, requestPack } from '../compliance/service'
 import { listFiles, storeFile, toFileSummary } from '../files/service'
 import { hasOwnExportHeadings, readHeadings, suggestColumns } from './excel'
 import { importTenders } from './import'
+import { addNote, deleteNote, editNote, listNotes } from './notes'
 import {
   createImportProfile,
   deleteImportProfile,
@@ -176,6 +178,37 @@ tendersRouter.post(
     res.status(201).json(toFileSummary(file, auth.user.name))
   },
 )
+
+// Notes the team leaves on a tender. Everyone who can see the tender reads them;
+// writing needs the same permission as adding documents (viewers only read).
+tendersRouter.get('/:id/notes', async (req, res) => {
+  res.json(await listNotes(tenantAuth(req), req.params.id as string))
+})
+
+tendersRouter.post(
+  '/:id/notes',
+  requirePermission(PERMISSIONS.TENDER_DOCUMENTS),
+  async (req, res) => {
+    const input = parse(tenderNoteSchema, req.body)
+    res.status(201).json(await addNote(tenantAuth(req), req.params.id as string, input))
+  },
+)
+
+tendersRouter.patch(
+  '/:id/notes/:noteId',
+  requirePermission(PERMISSIONS.TENDER_DOCUMENTS),
+  async (req, res) => {
+    const input = parse(tenderNoteSchema, req.body)
+    res.json(
+      await editNote(tenantAuth(req), req.params.id as string, req.params.noteId as string, input),
+    )
+  },
+)
+
+tendersRouter.delete('/:id/notes/:noteId', async (req, res) => {
+  await deleteNote(tenantAuth(req), req.params.id as string, req.params.noteId as string)
+  res.status(204).end()
+})
 
 // Compliance PDFs: declaration letters on the company letterhead plus chosen documents.
 tendersRouter.get('/:id/compliance-packs', async (req, res) => {

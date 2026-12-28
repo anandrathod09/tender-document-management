@@ -68,3 +68,28 @@ export function monthsBetween(from: string, to: string): string[] {
   }
   return out
 }
+
+/** Midnight at the start of a calendar day (YYYY-MM-DD) in a time zone, as a UTC moment. */
+export function startOfDayIn(day: string, timeZone: string): Date {
+  const midnightUtc = new Date(`${day}T00:00:00Z`)
+  return new Date(midnightUtc.getTime() - tzOffsetMinutes(timeZone, midnightUtc) * 60_000)
+}
+
+/** The weekday (0 = Sunday … 6 = Saturday) and hour (0-23) right now in a time zone. */
+export function weekdayAndHourIn(
+  timeZone: string,
+  now = new Date(),
+): { weekday: number; hour: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'short',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  )
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday!)
+  return { weekday, hour: Number(parts.hour) }
+}

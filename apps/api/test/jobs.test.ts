@@ -57,8 +57,10 @@ describe('background job queue', () => {
       'billing.daily',
       'deadlines.sweep',
       'files.purge',
+      'summary.weekly',
     ])
     await scheduleRecurringJobs(new Date('2027-01-05T11:05:00Z'))
-    expect(await db.select().from(jobs)).toHaveLength(4) // a new hour adds one more sweep
+    // A new hour adds one more deadline sweep and one more weekly-summary check.
+    expect(await db.select().from(jobs)).toHaveLength(6)
   })
 })
