@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Settings } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import type { WorkspaceSettings, WorkspaceSettingsInput } from '@tdm/shared'
 import { DEFAULT_CLEANUP_DAYS, MAX_CLEANUP_DAYS } from '@tdm/shared/workflow'
 import CopyField from '@/components/ui/CopyField.vue'
@@ -8,12 +9,15 @@ import UiAlert from '@/components/ui/UiAlert.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import { api, errorMessage } from '@/services/api'
 import { useWorkflowStore } from '@/stores/workflow'
+import { scrollToHash } from '@/utils/scrollToHash'
+import EmailSendingCard from './EmailSendingCard.vue'
 import SettingSwitch from './SettingSwitch.vue'
 
 /**
  * Company-wide switches in one place: two-step login, what agents see, the
  * automatic cleanup of tenders nobody picked up, and the public support page.
  */
+const route = useRoute()
 const settings = ref<WorkspaceSettings | null>(null)
 const loadError = ref('')
 const error = ref('')
@@ -132,6 +136,11 @@ function saveEmails() {
   )
 }
 
+// A link like /settings/general#email (from a notification) goes to that section.
+function onEmailLoaded() {
+  if (route.hash) void nextTick(() => scrollToHash(route.hash))
+}
+
 const sectionTitle =
   'pt-6 text-xs font-semibold tracking-wide text-gray-500 uppercase first:pt-0 dark:text-gray-400'
 </script>
@@ -242,5 +251,7 @@ const sectionTitle =
         </SettingSwitch>
       </div>
     </UiCard>
+
+    <EmailSendingCard class="mt-6" @loaded="onEmailLoaded" />
   </div>
 </template>

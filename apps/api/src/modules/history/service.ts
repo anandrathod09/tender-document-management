@@ -328,6 +328,12 @@ function sentence(r: Row, names: Map<string, string>): { text: string; note: str
       return plain('reset stages to the standard settings')
     case 'workspace.settings_updated':
       return plain('changed the workspace settings')
+    case 'settings.mail_updated':
+      return plain(
+        d.ownMailbox
+          ? `set emails to go from the company's own mailbox${d.fromEmail ? ` (${String(d.fromEmail)})` : ''}`
+          : `set emails to go through the shared sender${d.replyTo ? `, with replies to ${String(d.replyTo)}` : ''}`,
+      )
     case 'organization.created':
       return plain('set up this workspace')
     case 'organization.updated':
@@ -363,6 +369,7 @@ function linkOf(r: Row): string | null {
   if (r.entity === 'bidding_company') return '/settings/companies'
   if (r.entity === 'letter_template' && r.action !== 'letter.deleted') return '/settings/letters'
   if (r.entity === 'workflow_stage') return '/settings/stages'
+  if (r.action === 'settings.mail_updated') return '/settings/general#email'
   if (r.action.startsWith('billing.')) return '/billing'
   return null
 }

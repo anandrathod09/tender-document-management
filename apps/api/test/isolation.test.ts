@@ -333,4 +333,28 @@ describe('client data isolation', () => {
       .send({ body: 'hi', mentions: [a.adminId] })
     expect(mine.body.mentions).toEqual([])
   })
+
+  it("keeps each client's email settings to itself", async () => {
+    const saved = await request(app)
+      .put('/api/workspace/settings/mail')
+      .set('Host', A)
+      .set(bearer(a.adminToken))
+      .send({
+        replyTo: 'office@alpha.test',
+        ownEnabled: true,
+        host: 'mail.alpha.test',
+        port: 587,
+        secure: false,
+        username: 'tms@alpha.test',
+        password: 'alpha-mailbox-pass',
+        fromEmail: 'tms@alpha.test',
+      })
+    expect(saved.status).toBe(200)
+    const bravo = await request(app)
+      .get('/api/workspace/settings/mail')
+      .set('Host', B)
+      .set(bearer(b.adminToken))
+    expect(bravo.body).toMatchObject({ ownEnabled: false, replyTo: null, host: '' })
+    expect(JSON.stringify(bravo.body)).not.toContain('alpha')
+  })
 })

@@ -415,6 +415,13 @@ The layout and its pieces (header band, button, details box, note) are in `apps/
 
 **Sending real emails.** Fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM_ADDRESS` in `apps/api/.env` (Brevo, Amazon SES, Postmark, Zoho or Gmail all give SMTP details), then restart the API. Check the settings with `npm run mail:test -w apps/api -- you@example.com`, which logs in and sends one test email (it explains a refused login or an unverified sender). For a live server, set up SPF and DKIM for the sending domain so emails don't land in spam. The free Brevo plan (300 emails a day) is enough to start: see the Brevo lines in `apps/api/.env.example`.
 
+**Each client's own sending.** A client chooses on Manage → Settings → Email sending (`GET`/`PUT /api/workspace/settings/mail`, `POST /api/workspace/settings/mail/test`, `settings.manage` only; table `organization_mail`):
+
+- **Shared sender** (default): the account above, with the client's name as the sender and an optional reply-to address.
+- **Own mailbox**: the client's own SMTP server, login and sending address. Saving signs in first (`verifySmtp`), so wrong settings are never saved. The password is encrypted with `lib/secrets.ts` (set `ENCRYPTION_KEY` on a live server) and never returned. Only ports 587, 465, 2525 and 25 are accepted, and hosts that resolve to private or loopback addresses are refused.
+
+`deliverMail` picks the route from the job's `organization_id`. One client's mailbox is never used for another client, and emails without a client (owner panel, error alerts) and those marked `fromPlatform` (billing reminders) always use the shared account. When an own mailbox fails, the error is saved on the settings (shown on the Settings page) and the client's admins get a `mail.failed` notification at most once a day. The job is retried, and on its last try the email goes through the shared account with replies to the client's address. A later successful send clears the warning. Saving and testing are limited to 15 tries per client every 10 minutes.
+
 ## Background jobs
 
 Emails, compliance PDFs, the hourly deadline rules, the Monday summary emails and the daily purge of deleted files run as jobs stored in the MySQL `jobs` table. The API process runs the worker by default (`RUN_WORKER=true`). Several API processes can run safely: each job is claimed by one worker only, and scheduled jobs are queued once per hour or day. Failed jobs are retried with increasing waits.

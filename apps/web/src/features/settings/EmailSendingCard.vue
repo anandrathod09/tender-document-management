@@ -1,0 +1,322 @@
+<script setup lang="ts">
+import { CircleCheck, Mail, Send } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
+import type { MailSettings, MailSettingsInput, MailTestResult } from '@tdm/shared'
+import UiAlert from '@/components/ui/UiAlert.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import { api, errorMessage, fieldErrors } from '@/services/api'
+import { formatDateTime } from '@/utils/format'
+
+/**
+ * How this company's emails are sent: through the shared sender (with
+ * replies to the company's address), or from the company's own mailbox,
+ * like the old system. Saving signs in to the mail server first.
+ */
+const emit = defineEmits<{ loaded: [] }>()
+
+const settings = ref<MailSettings | null>(null)
+const error = ref('')
+/** Messages for single boxes, from the server's checks. */
+const errors = ref<Record<string, string>>({})
+const notice = ref('')
+const testResult = ref<MailTestResult | null>(null)
+const saving = ref(false)
+const testing = ref(false)
+
+const form = ref({
+  replyTo: '',
+  ownEnabled: false,
+  host: '',
+  port: 587,
+  username: '',
+  password: '',
+  fromEmail: '',
+})
+
+const PORTS = [
+  { value: 587, label: '587 · STARTTLS (most mail servers)' },
+  { value: 465, label: '465 · SSL' },
+  { value: 2525, label: '2525' },
+  { value: 25, label: '25' },
+]
+
+/** Common providers, to fill in the server and port. */
+const PRESETS = [
+  { name: 'Gmail / Google Workspace', host: 'smtp.gmail.com', port: 587 },
+  { name: 'Microsoft 365 / Outlook', host: 'smtp.office365.com', port: 587 },
+  { name: 'Zoho Mail', host: 'smtp.zoho.in', port: 587 },
+  { name: 'GoDaddy', host: 'smtpout.secureserver.net', port: 465 },
+]
+
+function fill(s: MailSettings) {
+  form.value = {
+    replyTo: s.replyTo ?? '',
+    ownEnabled: s.ownEnabled,
+    host: s.host,
+    port: s.port,
+    username: s.username,
+    password: '',
+    fromEmail: s.fromEmail,
+  }
+}
+
+onMounted(async () => {
+  try {
+    settings.value = (await api.get<MailSettings>('/workspace/settings/mail')).data
+    fill(settings.value)
+  } catch (err) {
+    error.value = errorMessage(err)
+  } finally {
+    emit('loaded')
+  }
+})
+
+function usePreset(p: (typeof PRESETS)[number]) {
+  form.value.host = p.host
+  form.value.port = p.port
+}
+
+// The login is usually the sending address: "Send from" follows it until changed by hand.
+watch(
+  () => form.value.username,
+  (now, before) => {
+    const f = form.value
+    if ((!f.fromEmail || f.fromEmail === before) && now.includes('@')) f.fromEmail = now.trim()
+  },
+)
+
+const dirty = computed(() => {
+  const s = settings.value
+  if (!s) return false
+  const f = form.value
+  return (
+    f.replyTo.trim().toLowerCase() !== (s.replyTo ?? '') ||
+    f.ownEnabled !== s.ownEnabled ||
+    f.host.trim().toLowerCase() !== s.host ||
+    f.port !== s.port ||
+    f.username.trim() !== s.username ||
+    f.fromEmail.trim().toLowerCase() !== s.fromEmail ||
+    f.password !== ''
+  )
+})
+
+async function save() {
+  error.value = ''
+  notice.value = ''
+  testResult.value = null
+  errors.value = {}
+  saving.value = true
+  const f = form.value
+  const body: MailSettingsInput = {
+    replyTo: f.replyTo.trim() || null,
+    ownEnabled: f.ownEnabled,
+    host: f.host.trim(),
+    port: f.port,
+    secure: f.port === 465,
+    username: f.username.trim(),
+    fromEmail: f.fromEmail.trim(),
+    ...(f.password && { password: f.password }),
+  }
+  try {
+    const { data } = await api.put<MailSettings>('/workspace/settings/mail', body)
+    settings.value = data
+    fill(data)
+    notice.value = data.ownEnabled
+      ? `Saved. Signed in to ${data.host}; emails now go from ${data.fromEmail}. Send a test email to check.`
+      : data.replyTo
+        ? `Saved. Emails go through the shared sender, and replies come to ${data.replyTo}.`
+        : 'Saved. Emails go through the shared sender.'
+  } catch (err) {
+    errors.value = fieldErrors(err)
+    error.value = errorMessage(err)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function sendTest() {
+  error.value = ''
+  notice.value = ''
+  testResult.value = null
+  testing.value = true
+  try {
+    testResult.value = (await api.post<MailTestResult>('/workspace/settings/mail/test')).data
+    // The test may have cleared an old error.
+    settings.value = (await api.get<MailSettings>('/workspace/settings/mail')).data
+  } catch (err) {
+    error.value = errorMessage(err)
+  } finally {
+    testing.value = false
+  }
+}
+
+const choice = (own: boolean) => [
+  'flex cursor-pointer gap-3 rounded-lg border p-4 transition',
+  form.value.ownEnabled === own
+    ? 'border-blue-500 bg-blue-50/60 dark:border-blue-400 dark:bg-blue-500/10'
+    : 'border-gray-200 hover:border-gray-300 dark:border-gray-800 dark:hover:border-gray-700',
+]
+</script>
+
+<template>
+  <UiCard
+    id="email"
+    :level="1"
+    title="Email sending"
+    subtitle="How emails to your team and customers are sent: invitations, assignments, reminders and support requests."
+    :icon="Mail"
+  >
+    <div v-if="settings" class="max-w-3xl space-y-5">
+      <UiAlert v-if="error">{{ error }}</UiAlert>
+      <UiAlert v-if="notice" variant="success">{{ notice }}</UiAlert>
+      <UiAlert v-if="testResult" :variant="testResult.ok ? 'success' : 'error'">
+        {{
+          testResult.ok
+            ? testResult.message
+            : `The test email could not be sent. ${testResult.message}`
+        }}
+      </UiAlert>
+
+      <fieldset class="grid gap-3 md:grid-cols-2">
+        <legend class="sr-only">Send emails</legend>
+        <label :class="choice(false)">
+          <input
+            v-model="form.ownEnabled"
+            type="radio"
+            name="mail-mode"
+            :value="false"
+            class="mt-1 size-4 accent-blue-600"
+          />
+          <span>
+            <span class="block text-sm font-medium text-gray-800 dark:text-white/90">
+              Shared sender
+            </span>
+            <span class="mt-1 block text-theme-xs text-gray-500 dark:text-gray-400">
+              Sent from {{ settings.sharedFromEmail }} with your company name. Nothing to set up.
+            </span>
+          </span>
+        </label>
+        <label :class="choice(true)">
+          <input
+            v-model="form.ownEnabled"
+            type="radio"
+            name="mail-mode"
+            :value="true"
+            class="mt-1 size-4 accent-blue-600"
+          />
+          <span>
+            <span class="block text-sm font-medium text-gray-800 dark:text-white/90">
+              Your own mailbox
+            </span>
+            <span class="mt-1 block text-theme-xs text-gray-500 dark:text-gray-400">
+              Sent from your company address through your mail server, and replies come back to it.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+
+      <UiInput
+        v-if="!form.ownEnabled"
+        v-model="form.replyTo"
+        type="email"
+        label="Replies go to"
+        :error="errors.replyTo"
+        placeholder="office@yourcompany.com"
+        hint="When someone presses Reply, the email comes to this address. Leave empty if you don't want replies."
+      />
+
+      <template v-else>
+        <div>
+          <p class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-400">Fill in for</p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="p in PRESETS"
+              :key="p.host"
+              type="button"
+              class="rounded-full border border-gray-300 px-3 py-1 text-theme-xs text-gray-700 hover:border-blue-500 hover:text-blue-600 dark:border-gray-700 dark:text-gray-300 dark:hover:text-blue-400"
+              @click="usePreset(p)"
+            >
+              {{ p.name }}
+            </button>
+          </div>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2">
+          <UiInput
+            v-model="form.host"
+            label="Mail server (SMTP)"
+            :error="errors.host"
+            placeholder="mail.yourcompany.com"
+            autocomplete="off"
+            required
+          />
+          <UiSelect v-model="form.port" label="Port" :options="PORTS" :error="errors.port" />
+          <UiInput
+            v-model="form.username"
+            label="Login"
+            placeholder="tenders@yourcompany.com"
+            autocomplete="off"
+            required
+            :error="errors.username"
+          />
+          <UiInput
+            v-model="form.password"
+            type="password"
+            label="Password"
+            :error="errors.password"
+            autocomplete="new-password"
+            :placeholder="settings.hasPassword ? 'Saved. Leave empty to keep it' : ''"
+            :required="!settings.hasPassword"
+            hint="Gmail, Outlook and Zoho need an app password. It is stored encrypted and never shown again."
+          />
+          <UiInput
+            v-model="form.fromEmail"
+            type="email"
+            label="Send from"
+            :error="errors.fromEmail"
+            placeholder="tenders@yourcompany.com"
+            required
+            hint="Usually the same as the login."
+          />
+        </div>
+
+        <p
+          v-if="settings.ownEnabled && settings.verifiedAt && !settings.lastError"
+          class="flex items-center gap-1.5 text-theme-sm text-green-600 dark:text-green-400"
+        >
+          <CircleCheck class="size-4" aria-hidden="true" />
+          Working. Last checked {{ formatDateTime(settings.verifiedAt) }}.
+        </p>
+        <UiAlert v-if="settings.ownEnabled && settings.lastError" variant="warning">
+          <p class="font-medium">Sending failed on {{ formatDateTime(settings.lastErrorAt) }}</p>
+          <p class="mt-1">{{ settings.lastError }}</p>
+          <p class="mt-1">
+            Emails are tried again for a while. If your mailbox still fails, they go through the
+            shared sender so they are not lost. Fix the settings and save, then send a test email.
+          </p>
+        </UiAlert>
+      </template>
+
+      <div
+        class="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-5 dark:border-gray-800"
+      >
+        <UiButton :loading="saving" :disabled="!dirty || testing" @click="save">
+          {{ form.ownEnabled && dirty ? 'Check and Save' : 'Save' }}
+        </UiButton>
+        <UiButton
+          variant="secondary"
+          :loading="testing"
+          :disabled="dirty || saving"
+          @click="sendTest"
+        >
+          <Send v-if="!testing" class="size-4" aria-hidden="true" /> Send test email
+        </UiButton>
+        <p v-if="dirty" class="text-theme-xs text-gray-500 dark:text-gray-400">
+          Save first, then send a test email.
+        </p>
+      </div>
+    </div>
+  </UiCard>
+</template>

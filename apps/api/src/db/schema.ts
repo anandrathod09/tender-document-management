@@ -131,6 +131,35 @@ export const organizations = mysqlTable('organizations', {
  * then paid) or one we record by hand (bank transfer, cheque). Amounts are
  * whole rupees.
  */
+/**
+ * How a client's emails are sent. Without its own mailbox they go through
+ * the platform's shared account, with replies to `replyTo` when set. With
+ * `ownEnabled`, they go through the client's own mail server, like the old
+ * TMS did. The password is encrypted (lib/secrets.ts) and never sent back.
+ */
+export const organizationMail = mysqlTable('organization_mail', {
+  organizationId: varchar('organization_id', { length: 36 })
+    .primaryKey()
+    .references(() => organizations.id),
+  replyTo: varchar('reply_to', { length: 254 }),
+  ownEnabled: boolean('own_enabled').notNull().default(false),
+  smtpHost: varchar('smtp_host', { length: 253 }),
+  smtpPort: int('smtp_port'),
+  smtpSecure: boolean('smtp_secure').notNull().default(false),
+  smtpUser: varchar('smtp_user', { length: 254 }),
+  smtpPassword: text('smtp_password'),
+  /** The address emails are sent from, usually the same as the login. */
+  fromEmail: varchar('from_email', { length: 254 }),
+  /** Last time the settings signed in successfully. */
+  verifiedAt: datetime('verified_at', { mode: 'date', fsp: 3 }),
+  /** The last time an email could not be sent through the own mailbox, and why. */
+  lastError: varchar('last_error', { length: 500 }),
+  lastErrorAt: datetime('last_error_at', { mode: 'date', fsp: 3 }),
+  /** When the admins were last told about a failure (at most once a day). */
+  errorNotifiedAt: datetime('error_notified_at', { mode: 'date', fsp: 3 }),
+  updatedAt: updatedAt(),
+})
+
 export const payments = mysqlTable(
   'payments',
   {

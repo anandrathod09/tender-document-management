@@ -162,6 +162,13 @@
       "when": 1798494827990,
       "tag": "0022_tender_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1798750136972,
+      "tag": "0023_organization_mail",
+      "breakpoints": true
     }
   ]
 }

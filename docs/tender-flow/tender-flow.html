@@ -90,7 +90,7 @@
     </ol>
   </div>
   <div class="meta">
-    Last updated <strong>28 December 2026</strong>. Describes the default stages; a client can rename stages, add its own, and change who may move where (Manage → Workflow stages). The rules follow each stage's kind, so they keep working after a rename.
+    Last updated <strong>31 December 2026</strong>. Describes the default stages; a client can rename stages, add its own, and change who may move where (Manage → Workflow stages). The rules follow each stage's kind, so they keep working after a rename.
   </div>
 </section>
 
@@ -220,6 +220,12 @@
   <li>"This year" means the financial year from 1 April. Weeks start on Monday.</li>
   <li><strong>Search:</strong> the box at the top of every page (or Ctrl+K) finds tenders by reference number, T247 ID, title or buyer; installed units by serial number; and service tickets by number, title or customer. Each person finds only what they are allowed to open: an agent only their own tenders, an engineer only their own units and tickets.</li>
   <li><strong>History</strong> (Manage → History, admins only): who did what in the workspace, newest first and grouped by day. It lists every stage move with its comment, assignments, Excel uploads, installation reports, service ticket updates, users invited or changed, sign-ins, changes to settings, stages, companies and letters, payments and deleted files. Filter by kind, person and dates, or search for a tender, ticket number or name; <em>Open</em> goes to the tender or ticket.</li>
+  <li><strong>How emails are sent</strong> (Manage → Settings → Email sending, admins only). Two choices:
+    <ul>
+      <li><em>Shared sender</em> (the default, nothing to set up): emails come from the app's address with your company name as the sender. Enter a <em>Replies go to</em> address so that when your team or customers press Reply, the email reaches you.</li>
+      <li><em>Your own mailbox</em>: emails come from your company address (for example tenders@yourcompany.com) through your own mail server, and replies come back to it. Enter the mail server, port, login and password; buttons fill in the server for Gmail, Microsoft 365, Zoho and GoDaddy. Gmail, Outlook and Zoho need an app password. The settings are checked by signing in before they are saved, the password is stored encrypted and never shown again, and <em>Send test email</em> sends one to you.</li>
+    </ul>
+    Each company's emails go out on their own: one company's mailbox is never used for another company's emails. If your mailbox stops working (for example the password was changed), admins get a notification, emails are tried again for a while, and then go through the shared sender with replies to your address, so nothing is lost. Renewal reminders about your plan always come from us.</li>
   <li><strong>Weekly summary email:</strong> every Monday at 8 in the morning (in the client's time zone), everyone who sees all tenders (admins and viewers) gets one email: last week's new tenders, bids sent, won, lost and missed deadlines; the bids due this week with their agent; tenders nobody has picked up; what each agent has in hand; and open service tickets. No email is sent in a week with nothing to report. Each person can turn it off under My Email Notifications.</li>
   <li>In the 7 days before the plan or free trial ends, admins see a reminder at the top of every page with a button to Billing (they can hide it for the day). Once the plan has ended it stays until it is renewed. The same reminder also goes by email.</li>
 </ul>
@@ -454,6 +460,7 @@
 <table>
   <thead><tr><th style="width:22%">Date</th><th>Change</th></tr></thead>
   <tbody>
+    <tr><td>31 Dec 2026</td><td><strong>Email sending</strong> in Manage → Settings: send from your own company mailbox, or through the shared sender with a reply-to address of your choice. Includes a test email button.</td></tr>
     <tr><td>28 Dec 2026</td><td><strong>Notes on a tender</strong>: the team can leave notes on any tender and mention someone with @; they get a notification and an email.</td></tr>
     <tr><td>28 Dec 2026</td><td><strong>Weekly summary email</strong> every Monday morning for admins and viewers: last week's results, bids due this week, tenders nobody has picked up, each agent's work in hand and open tickets.</td></tr>
     <tr><td>28 Dec 2026</td><td>Tenders are assigned <strong>only to agents</strong>. Engineers, viewers and admins are no longer offered when assigning; the engineer is chosen on the installation after the win.</td></tr>

@@ -666,6 +666,8 @@ export async function runBillingChecks(
             tx,
             {
               to,
+              // From us, not from the client: never through the client's own mailbox.
+              fromPlatform: true,
               subject: `Your ${env.PRODUCT_NAME} ${what} ${daysLeft > 0 ? `ends on ${when}` : 'has ended'}`,
               text: [
                 `Hello,`,
