@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 // The app version shown in the footer: the root package.json is the one place it is kept.
 const rootPackage = JSON.parse(
@@ -22,8 +22,33 @@ function buildCommit(): string {
   }
 }
 
+/**
+ * The customer guide (docs/Tender-Flow.pdf, built by `npm run docs:pdf`) at
+ * /guide/Tender-Flow.pdf, so screens can link to it. Copied into each build
+ * and served straight from docs/ while developing, so there is one copy.
+ */
+const guidePdf = fileURLToPath(new URL('../../docs/Tender-Flow.pdf', import.meta.url))
+function tenderFlowGuide(): Plugin {
+  return {
+    name: 'tender-flow-guide',
+    configureServer(server) {
+      server.middlewares.use('/guide/Tender-Flow.pdf', (_req, res) => {
+        res.setHeader('Content-Type', 'application/pdf')
+        res.end(readFileSync(guidePdf))
+      })
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'guide/Tender-Flow.pdf',
+        source: readFileSync(guidePdf),
+      })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), tailwindcss(), tenderFlowGuide()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
