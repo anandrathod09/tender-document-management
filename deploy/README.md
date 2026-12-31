@@ -12,7 +12,7 @@ Replace `yourdomain.com` with your real domain throughout.
 | A domain              | e.g. from GoDaddy, Namecheap or Cloudflare                                                                             | ₹800–1,500 / year    |
 | DNS on Cloudflare     | Free plan. Needed for the wildcard certificate (step 8)                                                                | free                 |
 | Off-site backup space | Cloudflare R2 or Backblaze B2 bucket                                                                                   | free up to 10 GB     |
-| Email (SMTP)          | Your choice of provider, see the main README, "Emails"                                                                 | free to start        |
+| Email (SMTP)          | Brevo (free, 300 emails a day) or another SMTP provider, see step 12                                                   | free to start        |
 
 One server is enough for the first clients: the API, the database and the web app all run on it.
 
@@ -100,7 +100,7 @@ chmod 600 .env
 nano .env
 ```
 
-Fill in at least: `BASE_DOMAIN`, `PUBLIC_URL_TEMPLATE`, `DB_PASSWORD`, `JWT_ACCESS_SECRET` and `ENCRYPTION_KEY` (each `openssl rand -hex 32`, two different values), and `MAIL_FROM_ADDRESS`. Keep a copy of `ENCRYPTION_KEY` in your password manager: if it is lost, everyone has to set up two-step login again. Set `ALERT_EMAILS` to the addresses that should hear about server errors (comma-separated); left empty, the owner panel's owners get them. The errors themselves are listed in the owner panel under Server errors.
+Fill in at least: `BASE_DOMAIN`, `PUBLIC_URL_TEMPLATE`, `DB_PASSWORD`, `JWT_ACCESS_SECRET` and `ENCRYPTION_KEY` (each `openssl rand -hex 32`, two different values), and `MAIL_FROM_ADDRESS` (the email settings are explained in step 12). Keep a copy of `ENCRYPTION_KEY` in your password manager and never change it: it also encrypts the mailbox passwords clients save under Email sending. If it is lost or changed, everyone has to set up two-step login again and every client using its own mailbox has to enter the password again (until then their emails go through the shared sender). Set `ALERT_EMAILS` to the addresses that should hear about server errors (comma-separated); left empty, the owner panel's owners get them. The errors themselves are listed in the owner panel under Server errors.
 
 The API checks these when it starts and refuses to run with unsafe values (a localhost domain, `http://` links, insecure cookies, a missing or short key), naming each problem.
 
@@ -210,8 +210,99 @@ It prints how many clients, users, tenders and files the backup holds. Compare t
 2. Owner panel → Plans: set your real plans and prices.
 3. Owner panel → Clients → New client: create a test client, open its invitation link, set a password, sign in at `https://<slug>.yourdomain.com`.
 4. Upload an Excel file, open a tender, add a document, download it.
-5. Use "Forgot password?" to check emails arrive (once SMTP is set).
+5. Emails: run the test in step 12, then use "Forgot password?" on the test client and check the email arrives.
 6. Live notifications: sign in as the admin in one browser and as an agent in another, assign a tender to the agent, and check the agent's bell updates within a couple of seconds without reloading.
+
+## 12. Email
+
+There are two kinds of email sending:
+
+- **The shared sender**: one account for the whole platform, set in `apps/api/.env`. Owner-panel emails, server error alerts and billing reminders always use it, and so does every client that has not set up its own mailbox.
+- **A client's own mailbox**: a client admin enters it under Manage → Settings → Email sending. Nothing to do on the server; the customer guide (`docs/Tender-Flow.pdf`, section 13) explains the steps for them.
+
+### 12.1 Choose a provider for the shared sender
+
+| Provider     | Free plan                | Notes                                                                  |
+| ------------ | ------------------------ | ---------------------------------------------------------------------- |
+| Brevo        | 300 emails a day         | Easiest to start. SMTP server `smtp-relay.brevo.com`, port 587 or 2525 |
+| Mailjet      | 6,000 a month, 200 a day | SMTP server `in-v3.mailjet.com`                                        |
+| Amazon SES   | Pay per use (very cheap) | Needs a request to leave the "sandbox" before it sends to anyone       |
+| Zoho / Gmail | Your existing mailbox    | Low daily limits; fine for testing only                                |
+
+The free limit is shared by all clients that use the shared sender, so move to a paid plan (Brevo is about $9 a month for 5,000 emails) as clients grow. Clients with their own mailbox do not count against it.
+
+### 12.2 Set up Brevo (example)
+
+1. Sign up at brevo.com with the company email.
+2. Add your domain as a sender domain: in Brevo open **Senders, Domains & Dedicated IPs → Domains → Add a domain**, enter `yourdomain.com`, and choose to authenticate it.
+3. Brevo shows a few DNS records (a Brevo code, DKIM and DMARC). Add each one in **Cloudflare → DNS → Records** exactly as shown (TXT or CNAME, proxy off), then press **Verify** in Brevo. It can take a few minutes. Without this, emails land in spam.
+4. Open **Senders** and add the sending address, for example `no-reply@yourdomain.com`.
+5. Open **SMTP & API → SMTP** and press **Generate a new SMTP key**. Copy it straight away: Brevo shows it once. Note the **SMTP login** shown on the same page (it is not your Brevo email).
+
+### 12.3 Fill in the server settings
+
+On the server, as `tdm`:
+
+```bash
+nano /opt/tender-manager/apps/api/.env
+```
+
+```ini
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=<the SMTP login from Brevo>
+SMTP_PASS=<the SMTP key>
+MAIL_FROM_ADDRESS=no-reply@yourdomain.com
+PRODUCT_NAME=Tender Manager
+ALERT_EMAILS=you@yourcompany.com
+```
+
+`SMTP_SECURE=true` only for port 465. Then restart the API:
+
+```bash
+sudo systemctl restart tender-manager-api
+systemctl status tender-manager-api        # should say "active (running)"
+```
+
+### 12.4 Check the server can reach mail servers
+
+Many hosting companies block outgoing email ports on new servers (DigitalOcean blocks 25, 465 and 587; Hetzner blocks 25 and 465). Check from the server:
+
+```bash
+nc -vz smtp-relay.brevo.com 587     # "succeeded" = open
+nc -vz smtp.gmail.com 465
+```
+
+If it times out, either ask the hosting company to unblock the ports (DigitalOcean and Hetzner do this on request for an established account), or use port 2525 (Brevo, Mailjet and many others accept it) with `SMTP_PORT=2525`. Clients' own mailboxes also need their port (usually 587 or 465) open, so ask for those to be unblocked too.
+
+### 12.5 Send a test email
+
+```bash
+cd /opt/tender-manager/apps/api
+node dist/db/mail-test.js you@yourcompany.com
+```
+
+It signs in to the mail server and sends one email. "Login OK" and "Sent" mean it works; otherwise it prints the mail server's answer (wrong login, unverified sender, blocked port). Check the inbox and the spam folder. Then in the app: open a test client, use "Forgot password?" and check that email arrives too.
+
+### 12.6 Clients who send from their own mailbox
+
+- The client admin sets it up under Manage → Settings → Email sending (the customer guide has the steps and the settings for Gmail, Microsoft 365, Zoho, GoDaddy and company mail servers). Saving signs in to their mail server first, so wrong details are never saved.
+- Only public mail servers on ports 587, 465, 2525 and 25 are accepted, and saving or testing is limited to 15 tries per client every 10 minutes.
+- If their mailbox stops working, their admins get a notification and the Email sending box shows the reason. The email is retried, and on the last try it goes through the shared sender with replies to the client's address.
+- Microsoft 365 is switching password sign-in for sending off by default from early 2027. Suggest Microsoft 365 clients use the shared sender with a reply-to address.
+
+### 12.7 When emails don't arrive
+
+| Problem                                         | What to do                                                                                                             |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Test says the login was refused                 | Check `SMTP_USER` and `SMTP_PASS` (for Brevo: the SMTP login and key from the SMTP page, not your Brevo password)      |
+| Test says the sender is not valid / not allowed | Verify `MAIL_FROM_ADDRESS` (or its domain) with the provider (step 12.2)                                               |
+| Test times out                                  | The port is blocked: step 12.4                                                                                         |
+| Emails land in spam                             | Finish the DNS records of step 12.2 (DKIM and DMARC); keep `MAIL_FROM_ADDRESS` on that domain                          |
+| One client's emails fail                        | Their own mailbox: the reason is on their Settings page and in the API log (`journalctl -u tender-manager-api -n 200`) |
+| Owner-panel emails or alerts fail               | The shared sender settings in `.env`                                                                                   |
+| Failed emails                                   | Owner panel → Server errors lists email jobs that failed for good                                                      |
 
 ## Moving a client from the old TMS
 
@@ -272,12 +363,12 @@ Files start on the server's disk (`/var/lib/tender-manager/storage`), included i
 
 ## When something goes wrong
 
-| Problem                                           | Look at                                                                                                 |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Site doesn't open                                 | `sudo nginx -t`, `systemctl status nginx`, DNS records (step 1)                                         |
-| "502 Bad Gateway"                                 | The API isn't running: `systemctl status tender-manager-api`, `journalctl -u tender-manager-api -n 100` |
-| API won't start, "Unsafe settings for production" | The message lists each setting to fix in `apps/api/.env`                                                |
-| "This workspace does not exist"                   | The client's address is wrong, or the client hasn't been created in the owner panel                     |
-| Certificate warnings                              | `sudo certbot certificates`, `sudo certbot renew --dry-run`                                             |
-| Emails not arriving                               | SMTP settings in `.env`; the API log shows each sending error                                           |
-| Disk filling up                                   | `df -h`, `du -sh /var/backups/tender-manager /var/lib/tender-manager/storage`                           |
+| Problem                                           | Look at                                                                                                         |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Site doesn't open                                 | `sudo nginx -t`, `systemctl status nginx`, DNS records (step 1)                                                 |
+| "502 Bad Gateway"                                 | The API isn't running: `systemctl status tender-manager-api`, `journalctl -u tender-manager-api -n 100`         |
+| API won't start, "Unsafe settings for production" | The message lists each setting to fix in `apps/api/.env`                                                        |
+| "This workspace does not exist"                   | The client's address is wrong, or the client hasn't been created in the owner panel                             |
+| Certificate warnings                              | `sudo certbot certificates`, `sudo certbot renew --dry-run`                                                     |
+| Emails not arriving                               | Step 12: run the email test, check the server can reach the mail server, look at the client's Email sending box |
+| Disk filling up                                   | `df -h`, `du -sh /var/backups/tender-manager /var/lib/tender-manager/storage`                                   |

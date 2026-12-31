@@ -85,6 +85,7 @@
       <li>After the win: installation</li>
       <li>Completing the tender</li>
       <li>After-sales: assets, warranty, tickets</li>
+      <li>Setting up email</li>
       <li>Rules reference</li>
       <li>What changed</li>
     </ol>
@@ -220,12 +221,7 @@
   <li>"This year" means the financial year from 1 April. Weeks start on Monday.</li>
   <li><strong>Search:</strong> the box at the top of every page (or Ctrl+K) finds tenders by reference number, T247 ID, title or buyer; installed units by serial number; and service tickets by number, title or customer. Each person finds only what they are allowed to open: an agent only their own tenders, an engineer only their own units and tickets.</li>
   <li><strong>History</strong> (Manage → History, admins only): who did what in the workspace, newest first and grouped by day. It lists every stage move with its comment, assignments, Excel uploads, installation reports, service ticket updates, users invited or changed, sign-ins, changes to settings, stages, companies and letters, payments and deleted files. Filter by kind, person and dates, or search for a tender, ticket number or name; <em>Open</em> goes to the tender or ticket.</li>
-  <li><strong>How emails are sent</strong> (Manage → Settings → Email sending, admins only). Two choices:
-    <ul>
-      <li><em>Shared sender</em> (the default, nothing to set up): emails come from the app's address with your company name as the sender. Enter a <em>Replies go to</em> address so that when your team or customers press Reply, the email reaches you.</li>
-      <li><em>Your own mailbox</em>: emails come from your company address (for example tenders@yourcompany.com) through your own mail server, and replies come back to it. Enter the mail server, port, login and password; buttons fill in the server for Gmail, Microsoft 365, Zoho and GoDaddy. Gmail, Outlook and Zoho need an app password. The settings are checked by signing in before they are saved, the password is stored encrypted and never shown again, and <em>Send test email</em> sends one to you.</li>
-    </ul>
-    Each company's emails go out on their own: one company's mailbox is never used for another company's emails. If your mailbox stops working (for example the password was changed), admins get a notification, emails are tried again for a while, and then go through the shared sender with replies to your address, so nothing is lost. Renewal reminders about your plan always come from us.</li>
+  <li><strong>How emails are sent</strong> (Manage → Settings → Email sending, admins only): through the shared sender with your own reply-to address, or from your own company mailbox. Section 13 explains every step.</li>
   <li><strong>Weekly summary email:</strong> every Monday at 8 in the morning (in the client's time zone), everyone who sees all tenders (admins and viewers) gets one email: last week's new tenders, bids sent, won, lost and missed deadlines; the bids due this week with their agent; tenders nobody has picked up; what each agent has in hand; and open service tickets. No email is sent in a week with nothing to report. Each person can turn it off under My Email Notifications.</li>
   <li>In the 7 days before the plan or free trial ends, admins see a reminder at the top of every page with a button to Billing (they can hide it for the day). Once the plan has ended it stays until it is renewed. The same reminder also goes by email.</li>
 </ul>
@@ -389,7 +385,93 @@
 </div>
 
 <div class="page-break"></div>
-<h2>13. Rules reference</h2>
+<h2>13. Setting up email</h2>
+<p>The app sends emails for invitations, password resets, tender and ticket assignments, deadline reminders, mentions in notes, the weekly summary and support requests. An admin decides how they are sent under <strong>Manage → Settings → Email sending</strong>. There are two ways; you can switch between them at any time.</p>
+
+<table>
+  <thead><tr><th style="width:22%"></th><th>Shared sender</th><th>Your own mailbox</th></tr></thead>
+  <tbody>
+    <tr><td>Set-up</td><td class="yes">None</td><td>Mail server details and a password (about 10 minutes)</td></tr>
+    <tr><td>Sender shown</td><td>Your company name, from the app's address</td><td>Your company name, from your own address (for example tenders@yourcompany.com)</td></tr>
+    <tr><td>Replies go to</td><td>The "Replies go to" address you enter (or nobody)</td><td>Your mailbox</td></tr>
+    <tr><td>Copies in your Sent folder</td><td class="no">No</td><td>Depends on your provider (Gmail keeps them)</td></tr>
+    <tr><td>Best for</td><td>Most companies, and Microsoft 365 users</td><td>Companies that want every email to come from their own domain</td></tr>
+  </tbody>
+</table>
+<p class="small muted">Each company's emails go out on their own: one company's mailbox is never used for another company's emails. Renewal reminders about your plan always come from us.</p>
+
+<div class="step">
+<h3>A. Shared sender with your reply-to address</h3>
+<ol>
+  <li>Sign in as an admin and open <strong>Manage → Settings</strong>. Scroll to <strong>Email sending</strong>.</li>
+  <li>Choose <strong>Shared sender</strong>.</li>
+  <li>In <strong>Replies go to</strong>, enter the address that should receive replies, for example office@yourcompany.com. Leave it empty if you do not want replies.</li>
+  <li>Press <strong>Save</strong>.</li>
+  <li>Press <strong>Send test email</strong>. A test email arrives in your own inbox within a minute. Press Reply on it: the reply should be addressed to the address you entered.</li>
+</ol>
+</div>
+
+<div class="step">
+<h3>B. Your own mailbox</h3>
+<p>First get these details from your email provider or IT person (the next part shows where to find them for common providers):</p>
+<ul>
+  <li><strong>Mail server (SMTP)</strong>, for example smtp.gmail.com or mail.yourcompany.com.</li>
+  <li><strong>Port</strong>: 587 for most servers; 465 when the provider says "SSL".</li>
+  <li><strong>Login</strong>: usually the full email address.</li>
+  <li><strong>Password</strong>: for Gmail, Google Workspace, Outlook and Zoho an <em>app password</em>, not the normal password.</li>
+</ul>
+<p>Then:</p>
+<ol>
+  <li>Open <strong>Manage → Settings → Email sending</strong> and choose <strong>Your own mailbox</strong>.</li>
+  <li>If your provider is listed under <em>Fill in for</em> (Gmail / Google Workspace, Microsoft 365 / Outlook, Zoho Mail, GoDaddy), press it: the server and port are filled in. Otherwise type the mail server and choose the port.</li>
+  <li>Enter the <strong>Login</strong>. <strong>Send from</strong> fills in with the same address; keep them the same unless your provider allows sending from another address.</li>
+  <li>Enter the <strong>Password</strong> (or app password).</li>
+  <li>Press <strong>Check and Save</strong>. The app signs in to your mail server before saving. If the sign-in is refused, nothing is saved and a message says why (see "If something goes wrong" below).</li>
+  <li>When it is saved you see <em>Working. Last checked …</em>. Press <strong>Send test email</strong> and check your inbox, and the spam folder.</li>
+  <li>From now on every email from your workspace comes from your address. Replies come back to your mailbox.</li>
+</ol>
+<div class="note">The password is stored encrypted and is never shown again. To change any setting later, edit it and press Check and Save; leave the password box empty to keep the saved one.</div>
+</div>
+
+<div class="step">
+<h3>Getting the details for common providers</h3>
+<table>
+  <thead><tr><th style="width:22%">Provider</th><th style="width:30%">Server and port</th><th>Password to use</th></tr></thead>
+  <tbody>
+    <tr><td>Gmail (personal)</td><td>smtp.gmail.com, 587</td><td>An app password. Turn on 2-Step Verification in your Google Account, then open myaccount.google.com/apppasswords, create one named "Tender Manager" and copy the 16 letters (spaces do not matter). Gmail sends about 500 emails a day at most.</td></tr>
+    <tr><td>Google Workspace</td><td>smtp.gmail.com, 587</td><td>An app password, made the same way. If the app passwords page is missing, your Google Workspace admin has to allow 2-Step Verification for users first. Up to about 2,000 emails a day.</td></tr>
+    <tr><td>Microsoft 365 / Outlook</td><td>smtp.office365.com, 587</td><td>Your Microsoft 365 admin must turn on <em>Authenticated SMTP</em> for this mailbox (Microsoft 365 admin center → Users → the user → Mail → Manage email apps). Microsoft is switching password sign-in for sending off by default from early 2027, so this may stop working. We recommend the <strong>shared sender</strong> with your reply-to address for Microsoft 365.</td></tr>
+    <tr><td>Zoho Mail</td><td>smtp.zoho.in, 587 (accounts made in India); smtp.zoho.com, 587 (other countries)</td><td>With two-factor sign-in on: an app password from Zoho Accounts → Security → App Passwords. Otherwise the normal password. Send from must be the same address as the login.</td></tr>
+    <tr><td>GoDaddy email</td><td>smtpout.secureserver.net, 465</td><td>The normal email password. (If your GoDaddy email is "Microsoft 365 from GoDaddy", use the Microsoft 365 row.)</td></tr>
+    <tr><td>Company mail server, cPanel or hosting email</td><td>Usually mail.yourcompany.com, 465 or 587</td><td>The mailbox password. In cPanel, Email Accounts → Connect Devices shows the outgoing (SMTP) server and port. Otherwise ask your IT person or hosting company for the "outgoing mail server".</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="step">
+<h3>If something goes wrong</h3>
+<table>
+  <thead><tr><th style="width:40%">Message</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td>The mail server refused the login</td><td>Check the login and password. Gmail, Google Workspace, Outlook and Zoho need an app password. For Microsoft 365, ask your admin to turn on Authenticated SMTP, or use the shared sender.</td></tr>
+    <tr><td>Could not connect to the mail server</td><td>Check the server name and port. Port 465 uses SSL, 587 does not: if one fails, try the other.</td></tr>
+    <tr><td>The mail server was not found</td><td>The server name has a typing mistake, or it is not the outgoing (SMTP) server. Ask your provider for the exact name.</td></tr>
+    <tr><td>The mail server's security certificate is not valid</td><td>Use the server name on the certificate, which your provider gives you (often the hosting company's server name instead of mail.yourcompany.com).</td></tr>
+    <tr><td>Is not a public mail server</td><td>Only mail servers on the internet can be used, not ones inside your office network.</td></tr>
+    <tr><td>The mail server refused the sender or the recipient</td><td>Set <em>Send from</em> to the same address as the login.</td></tr>
+    <tr><td>Too many tries with the email settings</td><td>Wait ten minutes, then try again.</td></tr>
+    <tr><td>The test email does not arrive</td><td>Look in the spam folder. For your own domain, ask your IT person to add your mail server to the domain's SPF record so emails are trusted.</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>When your mailbox stops working later</strong> (for example the password was changed at your provider): admins get a notification <em>Emails could not be sent from your mailbox</em>, and the Email sending box shows the reason. Emails are tried again for a while; if your mailbox still fails, they go through the shared sender with replies to your address, so nothing is lost. Enter the new password, press Check and Save, then Send test email.</li>
+  <li>Every change to these settings is listed on the <strong>History</strong> page.</li>
+  <li>Each person still chooses which emails they get under <strong>My Email Notifications</strong> (user menu). This setting only decides how emails are sent, not who gets them.</li>
+</ul>
+</div>
+
+<div class="page-break"></div>
+<h2>14. Rules reference</h2>
 <h3>Who may move a tender where (defaults)</h3>
 <table>
   <thead><tr><th style="width:32%">From</th><th>Agent can move to</th><th>Admin can also move to</th></tr></thead>
@@ -456,7 +538,7 @@
   </tbody>
 </table>
 
-<h2>14. What changed</h2>
+<h2>15. What changed</h2>
 <table>
   <thead><tr><th style="width:22%">Date</th><th>Change</th></tr></thead>
   <tbody>

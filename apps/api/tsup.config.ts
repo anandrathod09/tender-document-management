@@ -7,6 +7,7 @@ export default defineConfig({
     'src/db/seed.ts',
     'src/db/migrate-from-tms.ts',
     'src/db/copy-files-to-s3.ts',
+    'src/db/mail-test.ts',
   ],
   format: ['esm'],
   target: 'node20',
