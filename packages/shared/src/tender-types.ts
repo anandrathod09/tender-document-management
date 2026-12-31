@@ -1,3 +1,4 @@
+import type { LossDetails } from './losses'
 import type { CommentMode, StageColor, StageSystemRole, StageType } from './workflow'
 
 /** Shapes returned by the tender and workflow API. Dates are ISO strings; deadlines are YYYY-MM-DD. */
@@ -110,7 +111,8 @@ export interface StageHistoryEntry {
   at: string
 }
 
-export interface TenderDetail extends TenderSummary {
+/** Loss details are filled in once the tender has been lost. */
+export interface TenderDetail extends TenderSummary, LossDetails {
   documentFee: number
   msmeExemption: string | null
   startupExemption: string | null

@@ -13,6 +13,7 @@ import UiTextarea from '@/components/ui/UiTextarea.vue'
 import { api, errorMessage, fieldErrors } from '@/services/api'
 import { useWorkflowStore } from '@/stores/workflow'
 import { stageDotClasses } from '@/utils/tenders'
+import LossFields, { emptyLoss, lossPayload } from './LossFields.vue'
 import { useMoveRules } from './move-rules'
 import TenderBatchList from './TenderBatchList.vue'
 import TenderFacts from './TenderFacts.vue'
@@ -45,6 +46,7 @@ const chosen = ref('')
 const comment = ref('')
 const awardAmount = ref('')
 const awardNumber = ref('')
+const loss = ref(emptyLoss())
 const errors = ref<Record<string, string>>({})
 const error = ref('')
 const saving = ref(false)
@@ -57,6 +59,7 @@ watch(
     comment.value = ''
     awardAmount.value = ''
     awardNumber.value = ''
+    loss.value = emptyLoss()
     errors.value = {}
     error.value = ''
   },
@@ -143,6 +146,12 @@ async function submit() {
     errors.value.awardAmount = 'Enter the award amount'
     return
   }
+  // Several tenders get one reason; the winner is added on each tender later.
+  const lost = stage.type === 'lost' ? lossPayload(loss.value, !many.value) : null
+  if (lost && !lost.ok) {
+    errors.value = lost.errors
+    return
+  }
   const note = commentShown.value && text ? text : undefined
   saving.value = true
   try {
@@ -153,6 +162,7 @@ async function submit() {
         ids: props.tenders.map((t) => t.id),
         stageId: stage.id,
         comment: note,
+        ...(lost?.ok && lost.body),
       })
       moved = data.updated
     } else {
@@ -163,6 +173,7 @@ async function submit() {
           awardAmount: Number(amount),
           awardNumber: awardNumber.value || undefined,
         }),
+        ...(lost?.ok && lost.body),
       })
     }
     const n = moved === 1 ? '1 tender' : `${moved} tenders`
@@ -281,6 +292,12 @@ async function submit() {
           required
         />
         <UiInput v-model="awardNumber" label="Award / PO number" :error="errors.awardNumber" />
+      </template>
+      <template v-if="target?.type === 'lost'">
+        <LossFields v-model="loss" :errors="errors" :with-winner="!many" />
+        <p v-if="many" class="-mt-2 text-xs text-gray-500 dark:text-gray-400">
+          The same reason is saved on each tender. Add the winner and prices on each tender later.
+        </p>
       </template>
 
       <UiTextarea

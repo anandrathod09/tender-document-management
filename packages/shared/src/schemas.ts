@@ -8,6 +8,7 @@ import {
   WORKFLOW_RESET_PARTS,
 } from './workflow'
 import { MAX_SUPPORT_EMAILS } from './aftersales'
+import { LOSS_REASONS, moveLossFields } from './losses'
 import { ORGANIZATION_STATUSES, RESERVED_SUBDOMAINS, SLUG_PATTERN } from './workspace'
 
 const email = z
@@ -181,6 +182,8 @@ export const moveTenderSchema = z.object({
   /** Needed when moving into a "won" stage. */
   awardAmount: z.number().nonnegative().max(1e13).optional(),
   awardNumber: z.string().trim().max(100).optional(),
+  /** The reason is needed when moving into a "lost" stage; the rest is optional. */
+  ...moveLossFields,
 })
 export type MoveTenderInput = z.infer<typeof moveTenderSchema>
 
@@ -246,6 +249,8 @@ export const bulkTenderActionSchema = z.discriminatedUnion('action', [
     ids: bulkIds,
     stageId: z.uuid(),
     comment: z.string().trim().max(2000).optional(),
+    /** Needed when moving into a "lost" stage; the same reason is saved on each tender. */
+    lossReason: z.enum(LOSS_REASONS).optional(),
   }),
   z.object({
     action: z.literal('assign'),

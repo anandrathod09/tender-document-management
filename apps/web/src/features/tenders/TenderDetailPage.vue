@@ -20,6 +20,7 @@ import CompanyPanel from './CompanyPanel.vue'
 import CompliancePanel from './CompliancePanel.vue'
 import DocumentsPanel from './DocumentsPanel.vue'
 import InstallationReportView from '@/features/installation/InstallationReportView.vue'
+import LossPanel from './LossPanel.vue'
 import MovePanel from './MovePanel.vue'
 import NotesPanel from './NotesPanel.vue'
 
@@ -317,6 +318,12 @@ const heading = 'text-sm font-semibold tracking-wider text-gray-700 uppercase da
             v-if="auth.can(PERMISSIONS.TENDER_MOVE_STAGE)"
             :tender="tender"
             @moved="onChanged"
+          />
+          <LossPanel
+            v-if="tender.stage.type === 'lost'"
+            :tender="tender"
+            :can-edit="auth.can(PERMISSIONS.TENDER_MOVE_STAGE)"
+            @changed="onChanged"
           />
           <CompanyPanel
             :tender="tender"

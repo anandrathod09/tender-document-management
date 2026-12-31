@@ -19,6 +19,7 @@ import type {
   ImportColumns,
   ImportRowIssue,
   LetterBlock,
+  LossReason,
   Permission,
 } from '@tdm/shared'
 import {
@@ -453,6 +454,11 @@ export const tenders = mysqlTable(
 
     awardAmount: decimal('award_amount', { precision: 15, scale: 2, mode: 'number' }),
     awardNumber: varchar('award_number', { length: 100 }),
+    // Filled in when the bid is lost: why, and who won at what price (often known later).
+    lossReason: varchar('loss_reason', { length: 20 }).$type<LossReason>(),
+    winnerName: varchar('winner_name', { length: 200 }),
+    winningAmount: decimal('winning_amount', { precision: 15, scale: 2, mode: 'number' }),
+    ourBidAmount: decimal('our_bid_amount', { precision: 15, scale: 2, mode: 'number' }),
 
     excelUpdate: json('excel_update').$type<ExcelUpdateInfo>(),
     excelUpdatedAt: datetime('excel_updated_at', { mode: 'date', fsp: 3 }),

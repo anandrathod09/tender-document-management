@@ -22,6 +22,7 @@ import { supportRouter } from './modules/support/routes'
 import { dashboardRouter } from './modules/dashboard/routes'
 import { historyRouter } from './modules/history/routes'
 import { searchRouter } from './modules/search/routes'
+import { calendarRouter } from './modules/calendar/routes'
 import { ticketsRouter } from './modules/tickets/routes'
 import { importProfilesRouter, tendersRouter } from './modules/tenders/routes'
 import { rolesRouter, usersRouter } from './modules/users/routes'
@@ -72,6 +73,7 @@ export function createApp() {
   api.use('/assets', assetsRouter)
   api.use('/tickets', ticketsRouter)
   api.use('/search', searchRouter)
+  api.use('/calendar', calendarRouter)
   api.use('/history', historyRouter)
   // Public: customers raise service requests without signing in.
   api.use('/support', supportRouter)

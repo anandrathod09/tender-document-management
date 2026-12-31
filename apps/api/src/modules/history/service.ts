@@ -218,6 +218,18 @@ function sentence(r: Row, names: Map<string, string>): { text: string; note: str
       return { text: `changed a note on ${tender}`, note: (d.note as string) || null }
     case 'tender.note_deleted':
       return { text: `deleted a note on ${tender}`, note: (d.note as string) || null }
+    case 'tender.loss_updated': {
+      const winner = typeof d.winnerName === 'string' && d.winnerName ? d.winnerName : null
+      const price =
+        d.winningAmount == null ? '' : ` at ₹${num(d.winningAmount).toLocaleString('en-IN')}`
+      return {
+        text: `updated why ${tender} was lost`,
+        note:
+          [d.reasonLabel as string | undefined, winner && `Won by ${winner}${price}`]
+            .filter(Boolean)
+            .join(' · ') || null,
+      }
+    }
     case 'tenders.imported': {
       const bits = [
         num(d.created) && `${plural(num(d.created), 'new tender')}`,

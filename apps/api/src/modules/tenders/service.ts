@@ -5,6 +5,7 @@ import {
   eq,
   gte,
   inArray,
+  isNotNull,
   isNull,
   like,
   lte,
@@ -18,12 +19,15 @@ import {
   allowedNextStages,
   deadlineLocked,
   canSeeInstallation,
+  LOSS_REASON_LABELS,
   PERMISSIONS,
   STAGE_TYPES,
   type Assignee,
   type AssignTenderInput,
   type BulkTenderActionInput,
   type BulkTenderResult,
+  type LossDetailsInput,
+  type LossReason,
   type MoveTenderInput,
   type StageCount,
   type StageHistoryEntry,
@@ -448,6 +452,10 @@ export async function getTenderDetail(
     documentsRequired: t.documentsRequired,
     awardAmount: t.awardAmount === null ? null : Number(t.awardAmount),
     awardNumber: t.awardNumber,
+    lossReason: t.lossReason ?? null,
+    winnerName: t.winnerName,
+    winningAmount: t.winningAmount === null ? null : Number(t.winningAmount),
+    ourBidAmount: t.ourBidAmount === null ? null : Number(t.ourBidAmount),
     biddingCompany: company ?? null,
     sourceFile: t.sourceFile,
     excelUpdate: t.excelUpdate ?? null,
@@ -517,6 +525,25 @@ function moveComment(target: WorkflowStage, raw: string | undefined): string | n
   return comment
 }
 
+/** The result details saved with a move: the award for a win, the reason for a loss. */
+type MoveResult =
+  | { awardAmount: number; awardNumber: string | null }
+  | {
+      lossReason: LossReason
+      winnerName: string | null
+      winningAmount: number | null
+      ourBidAmount: number | null
+    }
+
+/** A move into a "lost" stage needs the reason. */
+function requireLossReason(target: WorkflowStage, reason: LossReason | undefined) {
+  if (target.type === 'lost' && !reason) {
+    throw badRequest('VALIDATION_ERROR', 'Choose why the bid was lost', [
+      { field: 'lossReason', message: 'Choose why the bid was lost' },
+    ])
+  }
+}
+
 /** Moves one tender (already loaded and checked) and records it in the history. */
 async function applyMove(
   tx: DbOrTx,
@@ -524,7 +551,7 @@ async function applyMove(
   tender: Tender,
   target: WorkflowStage,
   comment: string | null,
-  award?: { awardAmount: number; awardNumber: string | null },
+  result?: MoveResult,
 ) {
   const orgId = auth.org.id
   await tx
@@ -536,7 +563,7 @@ async function applyMove(
       previousStageId: null,
       ...(target.systemRole === 'missed_deadline' &&
         !tender.deadlineMissedAt && { deadlineMissedAt: new Date() }),
-      ...award,
+      ...result,
     })
     .where(orgWhere(tenders, orgId, eq(tenders.id, tender.id)))
 
@@ -553,7 +580,7 @@ async function applyMove(
 /**
  * Moves a tender into another stage. The stage's comment setting decides
  * whether a comment is required, allowed or ignored; a "won" stage also
- * needs the award amount.
+ * needs the award amount, and a "lost" stage the reason.
  */
 export async function moveTender(auth: TenantAuth, id: string, input: MoveTenderInput) {
   const orgId = auth.org.id
@@ -569,6 +596,7 @@ export async function moveTender(auth: TenantAuth, id: string, input: MoveTender
         { field: 'awardAmount', message: 'Enter the award amount' },
       ])
     }
+    requireLossReason(target, input.lossReason)
 
     await applyMove(
       tx,
@@ -578,7 +606,14 @@ export async function moveTender(auth: TenantAuth, id: string, input: MoveTender
       comment,
       target.type === 'won'
         ? { awardAmount: input.awardAmount!, awardNumber: input.awardNumber || null }
-        : undefined,
+        : target.type === 'lost'
+          ? {
+              lossReason: input.lossReason!,
+              winnerName: input.winnerName || null,
+              winningAmount: input.winningAmount ?? null,
+              ourBidAmount: input.ourBidAmount ?? null,
+            }
+          : undefined,
     )
     // Tell the person working on the tender when someone else moves it.
     if (tender.assignedAgentId && tender.assignedAgentId !== auth.user.id) {
@@ -593,6 +628,52 @@ export async function moveTender(auth: TenantAuth, id: string, input: MoveTender
     }
     return getTenderDetail(tx, auth, tender.id)
   })
+}
+
+/**
+ * Saves the result details of a lost bid: the reason, and the winner and
+ * prices once they are published (often weeks after the move).
+ */
+export async function updateLoss(auth: TenantAuth, id: string, input: LossDetailsInput) {
+  const orgId = auth.org.id
+  return db.transaction(async (tx) => {
+    const tender = await getVisibleTender(tx, auth, id)
+    const stage = await getStage(tx, orgId, tender.stageId)
+    if (stage.type !== 'lost')
+      throw badRequest('NOT_LOST', 'Loss details can only be saved on a lost tender')
+    const values = {
+      lossReason: input.lossReason,
+      winnerName: input.winnerName?.trim() || null,
+      winningAmount: input.winningAmount ?? null,
+      ourBidAmount: input.ourBidAmount ?? null,
+    }
+    await tx
+      .update(tenders)
+      .set(values)
+      .where(orgWhere(tenders, orgId, eq(tenders.id, tender.id)))
+    await writeAudit(tx, {
+      organizationId: orgId,
+      actorType: 'user',
+      actorId: auth.user.id,
+      action: 'tender.loss_updated',
+      entity: 'tender',
+      entityId: tender.id,
+      details: { ...values, reasonLabel: LOSS_REASON_LABELS[input.lossReason] },
+    })
+    return getTenderDetail(tx, auth, tender.id)
+  })
+}
+
+/** Companies entered as winners on this user's tenders, most frequent first, for suggestions. */
+export async function listCompetitors(auth: TenantAuth): Promise<string[]> {
+  const rows = await db
+    .select({ name: tenders.winnerName, n: count() })
+    .from(tenders)
+    .where(orgWhere(tenders, auth.org.id, visibilityScope(auth), isNotNull(tenders.winnerName)))
+    .groupBy(tenders.winnerName)
+    .orderBy(desc(count()), asc(tenders.winnerName))
+    .limit(200)
+  return rows.map((r) => r.name!).filter(Boolean)
 }
 
 /** Sets the company the tender is bid under (its letterhead is used for compliance letters). */
@@ -770,12 +851,23 @@ export async function bulkTenderAction(
         )
       }
       const comment = moveComment(target, input.comment)
+      requireLossReason(target, input.lossReason)
       const stages = await listStages(tx, orgId)
       // All or nothing: check every tender before moving any.
       for (const t of rows) if (t.stageId !== target.id) assertMoveAllowed(auth, stages, t, target)
       for (const t of rows) {
         if (t.stageId === target.id) continue
-        await applyMove(tx, auth, t, target, comment)
+        // The winner and prices differ per tender, so they are added on each tender later.
+        const loss =
+          target.type === 'lost'
+            ? {
+                lossReason: input.lossReason!,
+                winnerName: null,
+                winningAmount: null,
+                ourBidAmount: null,
+              }
+            : undefined
+        await applyMove(tx, auth, t, target, comment, loss)
         remember(t.assignedAgentId, t)
         updated++
       }

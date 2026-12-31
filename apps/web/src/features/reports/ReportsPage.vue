@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChartColumn, FileSpreadsheet } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
-import type { ReportSummary } from '@tdm/shared'
+import { LOSS_REASON_LABELS, type ReportSummary } from '@tdm/shared'
 import { PERMISSIONS } from '@tdm/shared/permissions'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
@@ -9,12 +9,16 @@ import UiButton from '@/components/ui/UiButton.vue'
 import { api, errorMessage } from '@/services/api'
 import { downloadFromApi } from '@/services/files'
 import { useAuthStore } from '@/stores/auth'
+import { useWorkflowStore } from '@/stores/workflow'
 import { formatINR } from '@/utils/tenders'
 import MonthlyChart from './MonthlyChart.vue'
 
 const auth = useAuthStore()
 const canExport = auth.can(PERMISSIONS.REPORT_EXPORT)
 const canTickets = auth.can(PERMISSIONS.TICKET_MANAGE)
+const workflow = useWorkflowStore()
+/** Where lost tenders are listed, to add missing winners. */
+const lostStage = computed(() => workflow.stages.find((s) => s.type === 'lost'))
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -85,6 +89,28 @@ const kpis = computed(() => {
     { label: 'Win rate', value: pct(t.winRate), hint: `${t.won} of ${t.won + t.lost} decided` },
   ]
 })
+
+const losses = computed(() => data.value?.losses)
+const reasonRows = computed(() => {
+  const l = losses.value
+  if (!l?.total) return []
+  const top = Math.max(...l.byReason.map((r) => r.count))
+  return l.byReason.map((r) => ({
+    key: r.reason ?? 'none',
+    label: r.reason ? LOSS_REASON_LABELS[r.reason] : 'No reason given',
+    count: r.count,
+    share: Math.round((r.count / l.total) * 100),
+    width: `${Math.max(4, (r.count / top) * 100)}%`,
+  }))
+})
+/** "8% higher" / "3% lower" for how our price compared with the winner's. */
+function gapText(g: number | null) {
+  if (g === null) return '—'
+  const pct = Math.abs(g * 100)
+    .toFixed(1)
+    .replace(/\.0$/, '')
+  return g > 0 ? `${pct}% higher` : g < 0 ? `${pct}% lower` : 'Same'
+}
 
 const monthLong = new Intl.DateTimeFormat('en-IN', {
   month: 'short',
@@ -227,6 +253,99 @@ async function exportTenders() {
             </table>
           </div>
         </details>
+      </section>
+
+      <section
+        v-if="losses"
+        class="mt-6 grid gap-6 lg:grid-cols-2"
+        aria-labelledby="losses-heading"
+        :class="loading && 'opacity-60'"
+      >
+        <div
+          class="rounded-md border border-gray-200 bg-white p-5 md:p-6 dark:border-gray-800 dark:bg-white/[0.03]"
+        >
+          <h2 id="losses-heading" class="text-base font-semibold text-gray-800 dark:text-white/90">
+            Why bids were lost
+          </h2>
+          <p class="text-theme-sm text-gray-500 dark:text-gray-400">
+            {{ losses.total }} bid(s) lost in this period.
+          </p>
+          <ul v-if="reasonRows.length" class="mt-5 space-y-4">
+            <li v-for="r in reasonRows" :key="r.key">
+              <div class="flex items-baseline justify-between gap-3 text-theme-sm">
+                <span class="min-w-0 text-gray-700 dark:text-gray-300">{{ r.label }}</span>
+                <span class="shrink-0 text-gray-800 tabular-nums dark:text-white/90">
+                  <strong class="font-semibold">{{ r.count }}</strong>
+                  <span class="text-gray-500 dark:text-gray-400"> · {{ r.share }}%</span>
+                </span>
+              </div>
+              <div class="mt-1.5 h-2 rounded-full bg-gray-100 dark:bg-white/5" aria-hidden="true">
+                <div class="h-2 rounded-full bg-brand-500" :style="{ width: r.width }" />
+              </div>
+            </li>
+          </ul>
+          <p v-else class="mt-4 text-theme-sm text-gray-500 dark:text-gray-400">
+            No bids were lost in this period.
+          </p>
+        </div>
+
+        <div
+          class="rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]"
+        >
+          <h2 class="px-5 pt-5 text-base font-semibold text-gray-800 sm:px-6 dark:text-white/90">
+            Who wins against us
+          </h2>
+          <p class="px-5 text-theme-sm text-gray-500 sm:px-6 dark:text-gray-400">
+            Companies that won the bids we lost.
+          </p>
+          <div v-if="losses.competitors.length" class="custom-scrollbar mt-3 overflow-x-auto">
+            <table class="min-w-full">
+              <thead
+                class="border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-800"
+              >
+                <tr class="text-left text-sm font-medium text-gray-800 dark:text-white/90">
+                  <th class="px-5 py-3 sm:px-6">Company</th>
+                  <th class="px-5 py-3 text-right">Wins</th>
+                  <th class="px-5 py-3 text-right">Their prices</th>
+                  <th class="px-5 py-3 text-right">
+                    <span title="How our price compared with theirs, on average">Our price</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody
+                class="divide-y divide-gray-100 text-theme-sm text-gray-700 tabular-nums dark:divide-gray-800 dark:text-gray-300"
+              >
+                <tr v-for="c in losses.competitors" :key="c.name">
+                  <td class="px-5 py-3 font-medium text-gray-800 sm:px-6 dark:text-white/90">
+                    {{ c.name }}
+                  </td>
+                  <td class="px-5 py-3 text-right">{{ c.wins }}</td>
+                  <td class="px-5 py-3 text-right whitespace-nowrap">
+                    {{ c.value ? formatINR(c.value) : '—' }}
+                  </td>
+                  <td class="px-5 py-3 text-right whitespace-nowrap">{{ gapText(c.priceGap) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="px-5 pt-4 text-theme-sm text-gray-500 sm:px-6 dark:text-gray-400">
+            No winners entered yet.
+          </p>
+          <p
+            v-if="losses.winnerUnknown"
+            class="px-5 pt-3 pb-5 text-theme-xs text-gray-500 sm:px-6 dark:text-gray-400"
+          >
+            {{ losses.winnerUnknown }} lost bid(s) have no winner entered.
+            <RouterLink
+              v-if="lostStage"
+              :to="`/tenders?stage=${lostStage.id}`"
+              class="font-medium text-brand-500 hover:underline"
+            >
+              Add them on each tender
+            </RouterLink>
+          </p>
+          <div v-else class="pb-5" />
+        </div>
       </section>
 
       <section

@@ -92,7 +92,7 @@ describe('role dashboards', () => {
       200,
     )
     await move('PWD/2', 'submitted')
-    expect((await move('PWD/2', 'lost')).status).toBe(200)
+    expect((await move('PWD/2', 'lost', { lossReason: 'price' })).status).toBe(200)
     await move('PWD/4', 'submitted')
   })
 

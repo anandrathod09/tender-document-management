@@ -169,6 +169,13 @@
       "when": 1798750136972,
       "tag": "0023_organization_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "5",
+      "when": 1798755325141,
+      "tag": "0024_tender_losses",
+      "breakpoints": true
     }
   ]
 }

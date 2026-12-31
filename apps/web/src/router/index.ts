@@ -71,6 +71,11 @@ function tenantRoutes(): RouteRecordRaw[] {
           meta: { title: 'Dashboard' },
         },
         {
+          path: 'calendar',
+          component: () => import('@/features/calendar/CalendarPage.vue'),
+          meta: { title: 'Calendar' },
+        },
+        {
           path: 'tenders',
           component: () => import('@/features/tenders/TenderListPage.vue'),
           meta: { title: 'Tenders' },

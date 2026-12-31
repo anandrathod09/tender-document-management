@@ -207,6 +207,7 @@
     <tr><td>Installed assets</td><td class="yes">Yes</td><td>Hidden unless the admin turns it on (Manage → Settings)</td><td>Their own units</td><td>Yes</td></tr>
     <tr><td>Service tickets</td><td class="yes">Yes</td><td class="no">No</td><td>Only those assigned to them</td><td class="no">No</td></tr>
     <tr><td>Reports</td><td class="yes">Yes</td><td>Their own tenders</td><td class="no">No</td><td class="yes">Yes</td></tr>
+    <tr><td>Calendar</td><td class="yes">Everything</td><td>Their own deadlines and visits</td><td>Their own visits and warranties</td><td class="yes">Everything</td></tr>
     <tr><td>Manage pages (settings, users, stages, companies, letters, billing, history)</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
   </tbody>
 </table>
@@ -219,6 +220,7 @@
   <li><strong>Agent:</strong> only their own tenders. What to do first, their open tenders by deadline, this month against last month, their place among the agents by tenders won, their results, win rates and money, and what they lost or missed this year.</li>
   <li><strong>Engineer:</strong> the week (units installed, tickets solved), their place among the engineers, their open service tickets and the warranties on their units, above <em>My Assigned Installations</em>.</li>
   <li>"This year" means the financial year from 1 April. Weeks start on Monday.</li>
+  <li><strong>Reports</strong> (admins and viewers; agents see their own tenders): bids per month, each agent's results and, for the chosen period, <em>Why bids were lost</em> (how many for each reason) and <em>Who wins against us</em> (the companies that won our lost bids, how many times, their prices, and on average how much higher or lower our price was). The Excel export of tenders includes the loss reason, winner and prices.</li>
   <li><strong>Search:</strong> the box at the top of every page (or Ctrl+K) finds tenders by reference number, T247 ID, title or buyer; installed units by serial number; and service tickets by number, title or customer. Each person finds only what they are allowed to open: an agent only their own tenders, an engineer only their own units and tickets.</li>
   <li><strong>History</strong> (Manage → History, admins only): who did what in the workspace, newest first and grouped by day. It lists every stage move with its comment, assignments, Excel uploads, installation reports, service ticket updates, users invited or changed, sign-ins, changes to settings, stages, companies and letters, payments and deleted files. Filter by kind, person and dates, or search for a tender, ticket number or name; <em>Open</em> goes to the tender or ticket.</li>
   <li><strong>How emails are sent</strong> (Manage → Settings → Email sending, admins only): through the shared sender with your own reply-to address, or from your own company mailbox. Section 13 explains every step.</li>
@@ -285,7 +287,8 @@
   <li>When the result is out:
     <ul>
       <li><span class="chip c-green">Won</span>: the <strong>award amount</strong> is required (and the award / PO number if known). Won tenders are moved one at a time for that reason.</li>
-      <li><span class="chip c-red">Lost</span>: a reason is required.</li>
+      <li><span class="chip c-red">Lost</span>: choose <strong>why the bid was lost</strong> (price too high, technically not qualified, eligibility, documents, cancelled by the buyer, or other) and write a comment. If the result shows them, also enter <strong>who won</strong>, their price and our price. Names typed before are suggested.</li>
+      <li>The winner is often published later: open the lost tender and press <em>Add winner and prices</em> under <strong>Why it was lost</strong>. People who can move tenders can change these details at any time. Several tenders moved to Lost together get one reason; the winner is then added on each tender.</li>
     </ul>
   </li>
 </ul>
@@ -308,6 +311,7 @@
   <li><strong>Deadline passed:</strong> a tender still being prepared or reviewed after its deadline day (in the client's own time zone) is moved to <span class="chip c-gray">Not bidded</span> automatically. Its previous stage is remembered.</li>
   <li><strong>Reopening:</strong> an admin can move a Not bidded tender back to any stage. After that, the deadline rule no longer applies to it.</li>
   <li>Lists show the deadline in colour with the days left. After the win the deadline no longer matters, so it is shown as a plain date.</li>
+  <li><strong>Calendar</strong> (in the menu under Dashboard): a month view of <em>bid deadlines</em> (tenders being prepared or reviewed, and tenders someone has picked up), <em>engineer visits</em> (the call aligned date of each consignee) and <em>warranties ending</em> (installed units, one entry per tender and day). Admins and viewers can also turn on <em>new tenders</em> nobody has picked up; it starts off because there can be many. Click a day for its full list; click an entry to open it. On a phone it shows a list of the days that have entries. Everyone sees only what they can open: an agent their own tenders, an engineer their own visits.</li>
 </ul>
 </div>
 
@@ -495,6 +499,7 @@
 
 <h3>A comment is required when moving to</h3>
 <p><span class="chip c-red">Lost</span> <span class="chip c-gray">Not fit</span> <span class="chip c-gray">Not bidded</span> <span class="chip c-red">Rejected</span> — optional for every other stage (each stage's setting can be changed).</p>
+<p>Besides the comment, a <span class="chip c-green">Won</span> stage always needs the award amount and a <span class="chip c-red">Lost</span> stage the loss reason, whatever the stage is called.</p>
 
 <h3>When the agent can be changed</h3>
 <table>
@@ -543,6 +548,8 @@
 <table>
   <thead><tr><th style="width:22%">Date</th><th>Change</th></tr></thead>
   <tbody>
+    <tr><td>31 Dec 2026</td><td><strong>Why we lost</strong>: moving a tender to Lost asks for the reason, and optionally the winning company, its price and our price (these can be added later on the tender). Reports show the main reasons and the companies that win against you.</td></tr>
+    <tr><td>31 Dec 2026</td><td>New <strong>Calendar</strong>: bid deadlines, engineer visits and warranties ending on a month view, and as a list on phones.</td></tr>
     <tr><td>31 Dec 2026</td><td><strong>Email set-up help</strong> on the Email sending screen: steps for Gmail, Microsoft 365, Zoho, GoDaddy and company mail servers with buttons to each provider's settings pages, clearer messages when a provider refuses the password, and a link to this guide.</td></tr>
     <tr><td>31 Dec 2026</td><td><strong>Email sending</strong> in Manage → Settings: send from your own company mailbox, or through the shared sender with a reply-to address of your choice. Includes a test email button.</td></tr>
     <tr><td>28 Dec 2026</td><td><strong>Notes on a tender</strong>: the team can leave notes on any tender and mention someone with @; they get a notification and an email.</td></tr>

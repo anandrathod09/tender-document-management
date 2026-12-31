@@ -1,7 +1,9 @@
 import request from 'supertest'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { RoleSummary, StageSummary, UserSummary } from '@tdm/shared'
+import { addDays } from '../src/lib/dates'
 import {
+  allowAnyMove,
   app,
   bearer,
   createOwner,
@@ -332,6 +334,35 @@ describe('client data isolation', () => {
       .set(bearer(b.adminToken))
       .send({ body: 'hi', mentions: [a.adminId] })
     expect(mine.body.mentions).toEqual([])
+  })
+
+  it('keeps loss details, competitors and calendar entries to each client', async () => {
+    await allowAnyMove('alpha')
+    await importFile(A, a.adminToken, await workbook({ S: [t247Row('A/1'), t247Row('A/2')] }))
+    const [lostOne, open] = (await listAll(A, a.adminToken)).items
+    const aStages = await stagesOf(A, a.adminToken)
+    const lost = await request(app)
+      .post(`/api/tenders/${lostOne!.id}/move`)
+      .set('Host', A)
+      .set(bearer(a.adminToken))
+      .send({ stageId: aStages.lost!.id, comment: 'L2', lossReason: 'price', winnerName: 'Rival' })
+    expect(lost.status).toBe(200)
+
+    const as = (host: string, token: string, method: 'get' | 'put', path: string) =>
+      request(app)[method](`/api${path}`).set('Host', host).set(bearer(token))
+    const range = `from=${addDays(open!.deadline, -5)}&to=${addDays(open!.deadline, 5)}&kinds=deadline,new_deadline`
+    // Alpha sees its own entries.
+    expect((await as(A, a.adminToken, 'get', '/tenders/competitors')).body).toEqual(['Rival'])
+    expect((await as(A, a.adminToken, 'get', `/calendar?${range}`)).body.events).not.toEqual([])
+    // Bravo sees none of them and cannot change them.
+    const put = await as(B, b.adminToken, 'put', `/tenders/${lostOne!.id}/loss`).send({
+      lossReason: 'other',
+    })
+    expect(put.status).toBe(404)
+    expect((await as(B, b.adminToken, 'get', '/tenders/competitors')).body).toEqual([])
+    const cal = await as(B, b.adminToken, 'get', `/calendar?${range}`)
+    expect(cal.status).toBe(200)
+    expect(cal.body.events).toEqual([])
   })
 
   it("keeps each client's email settings to itself", async () => {

@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { TenderDetail } from '@tdm/shared'
 import StageBadge from '@/components/StageBadge.vue'
@@ -12,6 +12,7 @@ import UiTextarea from '@/components/ui/UiTextarea.vue'
 import { api, errorMessage, fieldErrors } from '@/services/api'
 import { useWorkflowStore } from '@/stores/workflow'
 import { stageDotClasses } from '@/utils/tenders'
+import LossFields, { emptyLoss, lossPayload } from './LossFields.vue'
 import { useMoveRules } from './move-rules'
 
 const props = defineProps<{ tender: TenderDetail }>()
@@ -23,6 +24,7 @@ const stageId = ref('')
 const comment = ref('')
 const awardAmount = ref('')
 const awardNumber = ref('')
+const loss = ref(emptyLoss())
 const errors = ref<Record<string, string>>({})
 const error = ref('')
 const saving = ref(false)
@@ -43,6 +45,7 @@ watch(
     comment.value = ''
     awardAmount.value = ''
     awardNumber.value = ''
+    loss.value = emptyLoss()
   },
 )
 
@@ -59,6 +62,11 @@ async function submit() {
     errors.value.awardAmount = 'Enter the award amount'
     return
   }
+  const lost = target.value.type === 'lost' ? lossPayload(loss.value, true) : null
+  if (lost && !lost.ok) {
+    errors.value = lost.errors
+    return
+  }
   saving.value = true
   try {
     const { data } = await api.post<TenderDetail>(`/tenders/${props.tender.id}/move`, {
@@ -68,6 +76,7 @@ async function submit() {
         awardAmount: Number(amount),
         awardNumber: awardNumber.value || undefined,
       }),
+      ...(lost?.ok && lost.body),
     })
     emit('moved', data)
   } catch (err) {
@@ -111,12 +120,13 @@ async function submit() {
       <template v-if="target?.type === 'won'">
         <UiInput
           v-model="awardAmount"
-          label="Award amount (â‚¹)"
+          label="Award amount (₹)"
           :error="errors.awardAmount"
           required
         />
         <UiInput v-model="awardNumber" label="Award / PO number" :error="errors.awardNumber" />
       </template>
+      <LossFields v-if="target?.type === 'lost'" v-model="loss" :errors="errors" with-winner />
 
       <div
         v-if="target && target.commentMode !== 'off'"

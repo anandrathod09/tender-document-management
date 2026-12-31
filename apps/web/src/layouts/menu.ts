@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Bug,
+  CalendarDays,
   Building2,
   CreditCard,
   FileText,
@@ -70,7 +71,17 @@ export function tenantMenu(
       }))
   }
   return [
-    { items: [{ label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard }] },
+    {
+      items: [
+        { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
+        {
+          label: 'Calendar',
+          to: '/calendar',
+          icon: CalendarDays,
+          permission: [PERMISSIONS.TENDER_VIEW_ALL, PERMISSIONS.TENDER_VIEW_ASSIGNED],
+        },
+      ],
+    },
     {
       title: 'Tenders',
       items: [

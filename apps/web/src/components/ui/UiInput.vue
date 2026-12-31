@@ -11,6 +11,10 @@ defineProps<{
   autocomplete?: string
   required?: boolean
   disabled?: boolean
+  /** The id of a <datalist> with suggestions. */
+  list?: string
+  /** The keyboard phones show, e.g. "decimal" for amounts. */
+  inputmode?: 'text' | 'decimal' | 'numeric' | 'email' | 'tel'
 }>()
 const id = useId()
 </script>
@@ -28,6 +32,8 @@ const id = useId()
       :autocomplete="autocomplete"
       :required="required"
       :disabled="disabled"
+      :list="list"
+      :inputmode="inputmode"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="error || hint ? `${id}-msg` : undefined"
       :class="[

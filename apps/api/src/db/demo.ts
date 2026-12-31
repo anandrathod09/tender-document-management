@@ -15,7 +15,7 @@
  */
 import ExcelJS from 'exceljs'
 import { asc, count, desc, eq, inArray, isNull } from 'drizzle-orm'
-import { installationReportSchema } from '@tdm/shared'
+import { installationReportSchema, type MoveTenderInput } from '@tdm/shared'
 import { env } from '../config/env'
 import { addDays, todayIn } from '../lib/dates'
 import { hashPassword } from '../lib/password'
@@ -443,6 +443,116 @@ async function ensurePracticeTenders(orgId: string): Promise<string[]> {
   return done
 }
 
+/**
+ * Bids that were lost, with reasons, winners and prices, so the "Why we lost"
+ * part of Reports has something to show. Added once.
+ */
+const LOST_TENDERS: { row: SheetRow; loss: Omit<MoveTenderInput, 'stageId'> }[] = [
+  {
+    row: [
+      '98201',
+      'GEM/2026/B/7513001',
+      'All-in-one PCs for the district court',
+      9,
+      'District Court',
+      'Nagpur',
+      1200000,
+    ],
+    loss: {
+      lossReason: 'price',
+      winnerName: 'Sharma Infotech',
+      winningAmount: 1080000,
+      ourBidAmount: 1150000,
+    },
+  },
+  {
+    row: [
+      '98202',
+      'GEM/2026/B/7513002',
+      'Network switches and cabling for the tehsil office',
+      10,
+      'Revenue Department',
+      'Aurangabad',
+      540000,
+    ],
+    loss: {
+      lossReason: 'price',
+      winnerName: 'Sharma Infotech',
+      winningAmount: 470000,
+      ourBidAmount: 515000,
+    },
+  },
+  {
+    row: [
+      '98203',
+      'GEM/2026/B/7513003',
+      'Projectors for zilla parishad schools - 40 Nos',
+      11,
+      'Zilla Parishad',
+      'Kolhapur',
+      1600000,
+    ],
+    loss: { lossReason: 'technical', winnerName: 'Vision Systems', winningAmount: 1520000 },
+  },
+  {
+    row: [
+      '98204',
+      'GEM/2026/B/7513004',
+      'Biometric attendance devices',
+      12,
+      'Municipal Corporation',
+      'Solapur',
+      380000,
+    ],
+    loss: { lossReason: 'eligibility' },
+  },
+]
+
+async function ensureLostTenders(orgId: string): Promise<number> {
+  const refs = LOST_TENDERS.map((l) => String(l.row[1]))
+  const existing = await db
+    .select({ referenceNo: tenders.referenceNo })
+    .from(tenders)
+    .where(orgWhere(tenders, orgId, inArray(tenders.referenceNo, refs)))
+  const missing = LOST_TENDERS.filter((l) => !existing.some((e) => e.referenceNo === l.row[1]))
+  if (!missing.length) return 0
+  const auth = await adminAuth(orgId)
+  await importTenders(auth, {
+    buffer: await tenderSheet(missing.map((l) => l.row)),
+    originalname: 'Demo-Lost-Bids.xlsx',
+  })
+  const stages = await db.select().from(workflowStages).where(orgWhere(workflowStages, orgId))
+  const byKey = new Map(stages.map((st) => [st.key, st]))
+  const [agent] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(orgWhere(users, orgId, eq(users.email, DEMO.agentEmail)))
+  let done = 0
+  for (const l of missing) {
+    const [t] = await db
+      .select()
+      .from(tenders)
+      .where(orgWhere(tenders, orgId, eq(tenders.referenceNo, String(l.row[1]))))
+    if (!t) continue
+    try {
+      if (agent) await assignTender(auth, t.id, { agentId: agent.id })
+      for (const key of ['in-progress', 'price-review', 'ready-to-bid', 'submitted', 'lost']) {
+        const stage = byKey.get(key)
+        if (!stage) throw new Error(`stage "${key}" is missing`)
+        await moveTender(auth, t.id, {
+          stageId: stage.id,
+          comment: key === 'lost' ? 'Result published' : 'Demo data',
+          ...(key === 'lost' && l.loss),
+        })
+      }
+      done++
+    } catch (err) {
+      console.warn(`Could not mark ${t.referenceNo} as lost: ${(err as Error).message}`)
+    }
+  }
+  return done
+}
+
 async function ensureEngineer(orgId: string): Promise<string | null> {
   const engineer = await ensureMember(
     orgId,
@@ -548,6 +658,7 @@ async function main() {
   await ensureMember(org.id, 'viewer', DEMO.viewerEmail, 'Demo Viewer')
   const engineerTender = await ensureEngineer(org.id)
   const practice = await ensurePracticeTenders(org.id)
+  const lost = await ensureLostTenders(org.id)
 
   const url = env.PUBLIC_URL_TEMPLATE.replace('{slug}', DEMO.slug)
   const ownerUrl = env.PUBLIC_URL_TEMPLATE.replace('{slug}', env.OWNER_SUBDOMAIN)
@@ -566,7 +677,7 @@ ${
 `
     : ''
 }
-  Owner panel   ${ownerUrl}
+${lost ? `  Lost bids with reasons and winners added: ${lost}\n\n` : ''}  Owner panel   ${ownerUrl}
                 ${DEMO.ownerEmail} / ${DEMO.ownerPassword}
 `)
 }

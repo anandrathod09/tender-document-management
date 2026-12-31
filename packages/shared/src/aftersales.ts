@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { LossBreakdown } from './losses'
 import { STAGE_TYPES } from './workflow'
 
 // ---------------------------------------------------------------------------
@@ -442,14 +443,17 @@ export const publicTicketSchema = z.object({
       return digits >= 7 && digits <= 15
     }, 'Enter a valid phone number'),
   contactEmail: z
-    .union([z.literal(''), z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address or leave it empty'))])
+    .union([
+      z.literal(''),
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .pipe(z.email('Enter a valid email address or leave it empty')),
+    ])
     .optional()
     .transform((v) => v || null),
-  description: z
-    .string()
-    .trim()
-    .min(10, 'Describe the problem (at least 10 characters)')
-    .max(2000),
+  description: z.string().trim().min(10, 'Describe the problem (at least 10 characters)').max(2000),
   /** Hidden from people; a bot that fills it in is ignored. */
   website: z.string().max(200).optional(),
 })
@@ -507,4 +511,6 @@ export interface ReportSummary {
   byStageType: Record<(typeof STAGE_TYPES)[number], number>
   openTickets: number
   warrantiesEndingSoon: number
+  /** Bids lost in the period (moved into a "lost" stage), by reason and winner. */
+  losses: LossBreakdown
 }

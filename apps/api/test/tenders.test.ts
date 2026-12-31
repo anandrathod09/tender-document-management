@@ -272,7 +272,7 @@ describe('tenders and stages', () => {
     for (const ref of ['PWD/1', 'PWD/2', 'PWD/3']) await assign(ids[ref]!, first.id)
 
     await move(ids['PWD/1']!, { stageId: stages.won!.id, awardAmount: 500000 })
-    await move(ids['PWD/2']!, { stageId: stages.lost!.id, comment: 'L1 was lower' })
+    await move(ids['PWD/2']!, { stageId: stages.lost!.id, comment: 'L1 was lower', lossReason: 'price' })
     await move(ids['PWD/3']!, { stageId: stages['not-fit']!.id, comment: 'Outside our region' })
     for (const ref of ['PWD/1', 'PWD/2', 'PWD/3']) {
       const res = await assign(ids[ref]!, second.id)

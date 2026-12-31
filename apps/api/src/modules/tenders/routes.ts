@@ -6,6 +6,7 @@ import {
   bulkTenderActionSchema,
   createCompliancePackSchema,
   importProfileSchema,
+  lossDetailsSchema,
   moveTenderSchema,
   PERMISSIONS,
   tenderListQuerySchema,
@@ -35,9 +36,11 @@ import {
   getTenderDetail,
   getVisibleTender,
   listAssignees,
+  listCompetitors,
   listTenders,
   moveTender,
   stageCounts,
+  updateLoss,
   updateTender,
 } from './service'
 
@@ -123,6 +126,11 @@ tendersRouter.post('/bulk', async (req, res) => {
   res.json(await bulkTenderAction(auth, input))
 })
 
+/** Winners entered on earlier lost tenders, to suggest while typing. */
+tendersRouter.get('/competitors', async (req, res) => {
+  res.json(await listCompetitors(tenantAuth(req)))
+})
+
 tendersRouter.get('/:id', async (req, res) => {
   res.json(await getTenderDetail(db, tenantAuth(req), req.params.id as string))
 })
@@ -133,6 +141,15 @@ tendersRouter.post(
   async (req, res) => {
     const input = parse(moveTenderSchema, req.body)
     res.json(await moveTender(tenantAuth(req), req.params.id as string, input))
+  },
+)
+
+tendersRouter.put(
+  '/:id/loss',
+  requirePermission(PERMISSIONS.TENDER_MOVE_STAGE),
+  async (req, res) => {
+    const input = parse(lossDetailsSchema, req.body)
+    res.json(await updateLoss(tenantAuth(req), req.params.id as string, input))
   },
 )
 

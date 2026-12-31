@@ -9,6 +9,9 @@ import {
   type AgentRow,
   assetListQuerySchema,
   type AssetListItem,
+  LOSS_REASON_LABELS,
+  type LossBreakdown,
+  type LossReason,
   type MonthlyRow,
   type ReportSummary,
   type StageType,
@@ -106,7 +109,9 @@ export async function getSummary(auth: TenantAuth, range: Range): Promise<Report
       ),
     )
   const seen = new Set<string>()
+  const lostIds = new Set<string>()
   for (const m of moves) {
+    if (m.type === 'lost') lostIds.add(m.tenderId)
     const month = monthOf(m.at, offset)
     const key = `${month}|${m.type}|${m.tenderId}`
     const row = monthly.get(month)
@@ -200,6 +205,66 @@ export async function getSummary(auth: TenantAuth, range: Range): Promise<Report
       ? await countOpenTickets(orgId)
       : 0,
     warrantiesEndingSoon: await countEndingSoon(auth),
+    losses: await lossBreakdown(orgId, [...lostIds]),
+  }
+}
+
+/**
+ * Why bids were lost and who won them: the tenders that moved into a "lost"
+ * stage in the period and are still lost (a reopened tender no longer counts).
+ */
+async function lossBreakdown(orgId: string, ids: string[]): Promise<LossBreakdown> {
+  const empty: LossBreakdown = { total: 0, byReason: [], competitors: [], winnerUnknown: 0 }
+  if (!ids.length) return empty
+  const rows = await db
+    .select({
+      reason: tenders.lossReason,
+      winner: tenders.winnerName,
+      winning: tenders.winningAmount,
+      ours: tenders.ourBidAmount,
+      estimated: tenders.estimatedCost,
+    })
+    .from(tenders)
+    .innerJoin(workflowStages, eq(workflowStages.id, tenders.stageId))
+    .where(orgWhere(tenders, orgId, inArray(tenders.id, ids), eq(workflowStages.type, 'lost')))
+
+  const reasons = new Map<LossReason | null, { count: number; value: number }>()
+  const winners = new Map<string, { name: string; wins: number; value: number; gaps: number[] }>()
+  let winnerUnknown = 0
+  for (const r of rows) {
+    const reason = r.reason && r.reason in LOSS_REASON_LABELS ? r.reason : null
+    const bucket = reasons.get(reason) ?? reasons.set(reason, { count: 0, value: 0 }).get(reason)!
+    bucket.count++
+    bucket.value += Number(r.estimated ?? 0)
+
+    const name = r.winner?.trim()
+    if (!name) {
+      winnerUnknown++
+      continue
+    }
+    // The same company typed with different capitals counts once.
+    const key = name.toLowerCase()
+    const w = winners.get(key) ?? winners.set(key, { name, wins: 0, value: 0, gaps: [] }).get(key)!
+    w.wins++
+    if (r.winning !== null) w.value += Number(r.winning)
+    if (r.winning !== null && r.ours !== null && Number(r.winning) > 0)
+      w.gaps.push((Number(r.ours) - Number(r.winning)) / Number(r.winning))
+  }
+  return {
+    total: rows.length,
+    byReason: [...reasons.entries()]
+      .map(([reason, v]) => ({ reason, ...v }))
+      .sort((a, b) => b.count - a.count || b.value - a.value),
+    competitors: [...winners.values()]
+      .map((w) => ({
+        name: w.name,
+        wins: w.wins,
+        value: w.value,
+        priceGap: w.gaps.length ? w.gaps.reduce((a, b) => a + b, 0) / w.gaps.length : null,
+      }))
+      .sort((a, b) => b.wins - a.wins || b.value - a.value)
+      .slice(0, 20),
+    winnerUnknown,
   }
 }
 
@@ -273,6 +338,24 @@ export async function exportTenders(auth: TenantAuth, query: ListQuery): Promise
       format: MONEY,
     },
     { header: 'Award / PO no.', width: 16, value: (r) => r.t.awardNumber },
+    {
+      header: 'Loss reason',
+      width: 26,
+      value: (r) => (r.t.lossReason ? (LOSS_REASON_LABELS[r.t.lossReason] ?? null) : null),
+    },
+    { header: 'Won by', width: 24, value: (r) => r.t.winnerName },
+    {
+      header: 'Winning price (₹)',
+      width: 16,
+      value: (r) => (r.t.winningAmount === null ? null : Number(r.t.winningAmount)),
+      format: MONEY,
+    },
+    {
+      header: 'Our price (₹)',
+      width: 14,
+      value: (r) => (r.t.ourBidAmount === null ? null : Number(r.t.ourBidAmount)),
+      format: MONEY,
+    },
     { header: 'Consignees', width: 36, value: (r) => names(r.consignees.map((c) => c.name)) },
     {
       header: 'Engineers',
