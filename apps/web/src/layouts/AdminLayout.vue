@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppFooter from '@/components/AppFooter.vue'
+import AppToasts from '@/components/AppToasts.vue'
 import { provideSidebar } from '@/composables/useSidebar'
 import { useAuthStore } from '@/stores/auth'
 import AppHeader from './AppHeader.vue'
@@ -33,6 +34,8 @@ const { isExpanded, isHovered, isMobileOpen, closeMobile } = provideSidebar()
       </main>
       <!-- New notices that arrive while the app is open. -->
       <LiveNotices v-if="auth.tenant" />
+      <!-- "Saved." messages that float over the page instead of pushing it down. -->
+      <AppToasts />
       <AppFooter
         class="mx-auto w-full max-w-(--breakpoint-2xl) border-t border-gray-200 px-4 py-4 md:px-6 dark:border-gray-800"
       />

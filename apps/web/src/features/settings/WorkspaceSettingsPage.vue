@@ -7,6 +7,7 @@ import { DEFAULT_CLEANUP_DAYS, MAX_CLEANUP_DAYS } from '@tdm/shared/workflow'
 import CopyField from '@/components/ui/CopyField.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiCard from '@/components/ui/UiCard.vue'
+import { useToast } from '@/composables/useToast'
 import { api, errorMessage } from '@/services/api'
 import { useWorkflowStore } from '@/stores/workflow'
 import { scrollToHash } from '@/utils/scrollToHash'
@@ -20,8 +21,8 @@ import SettingSwitch from './SettingSwitch.vue'
 const route = useRoute()
 const settings = ref<WorkspaceSettings | null>(null)
 const loadError = ref('')
-const error = ref('')
-const notice = ref('')
+// "Saved." and errors float over the page, so the switches never move.
+const toast = useToast()
 const saving = ref(false)
 // The days box: Vue hands back a number from a number input, or '' while empty.
 const draft = ref<string | number>(String(DEFAULT_CLEANUP_DAYS))
@@ -48,17 +49,15 @@ onMounted(async () => {
 })
 
 async function save(change: WorkspaceSettingsInput, done: (s: WorkspaceSettings) => string) {
-  error.value = ''
-  notice.value = ''
   saving.value = true
   try {
     const { data } = await api.patch<WorkspaceSettings>('/workspace/settings', change)
     settings.value = data
     if (data.cleanupDays !== null) draft.value = String(data.cleanupDays)
     emailsDraft.value = data.supportEmails.join(', ')
-    notice.value = done(data)
+    toast.success(done(data))
   } catch (err) {
-    error.value = errorMessage(err)
+    toast.error(errorMessage(err))
   } finally {
     saving.value = false
   }
@@ -108,7 +107,7 @@ function saveDays() {
   if (current === null || current === undefined) return
   const n = parsedDays()
   if (n === null) {
-    error.value = `Enter a whole number of days from 1 to ${MAX_CLEANUP_DAYS}.`
+    toast.error(`Enter a whole number of days from 1 to ${MAX_CLEANUP_DAYS}.`)
     draft.value = String(current)
     return
   }
@@ -148,8 +147,6 @@ const sectionTitle =
 <template>
   <div>
     <UiAlert v-if="loadError" class="mb-4">{{ loadError }}</UiAlert>
-    <UiAlert v-if="error" class="mb-4">{{ error }}</UiAlert>
-    <UiAlert v-if="notice" variant="success" class="mb-4">{{ notice }}</UiAlert>
 
     <UiCard
       :level="1"

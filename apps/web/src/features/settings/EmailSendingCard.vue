@@ -7,6 +7,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import { useToast } from '@/composables/useToast'
 import { api, errorMessage, fieldErrors } from '@/services/api'
 import { formatDateTime } from '@/utils/format'
 
@@ -21,7 +22,7 @@ const settings = ref<MailSettings | null>(null)
 const error = ref('')
 /** Messages for single boxes, from the server's checks. */
 const errors = ref<Record<string, string>>({})
-const notice = ref('')
+const toast = useToast()
 const testResult = ref<MailTestResult | null>(null)
 const saving = ref(false)
 const testing = ref(false)
@@ -105,7 +106,6 @@ const dirty = computed(() => {
 
 async function save() {
   error.value = ''
-  notice.value = ''
   testResult.value = null
   errors.value = {}
   saving.value = true
@@ -124,11 +124,13 @@ async function save() {
     const { data } = await api.put<MailSettings>('/workspace/settings/mail', body)
     settings.value = data
     fill(data)
-    notice.value = data.ownEnabled
-      ? `Saved. Signed in to ${data.host}; emails now go from ${data.fromEmail}. Send a test email to check.`
-      : data.replyTo
-        ? `Saved. Emails go through the shared sender, and replies come to ${data.replyTo}.`
-        : 'Saved. Emails go through the shared sender.'
+    toast.success(
+      data.ownEnabled
+        ? `Saved. Signed in to ${data.host}; emails now go from ${data.fromEmail}. Send a test email to check.`
+        : data.replyTo
+          ? `Saved. Emails go through the shared sender, and replies come to ${data.replyTo}.`
+          : 'Saved. Emails go through the shared sender.',
+    )
   } catch (err) {
     errors.value = fieldErrors(err)
     error.value = errorMessage(err)
@@ -139,7 +141,6 @@ async function save() {
 
 async function sendTest() {
   error.value = ''
-  notice.value = ''
   testResult.value = null
   testing.value = true
   try {
@@ -171,7 +172,6 @@ const choice = (own: boolean) => [
   >
     <div v-if="settings" class="max-w-3xl space-y-5">
       <UiAlert v-if="error">{{ error }}</UiAlert>
-      <UiAlert v-if="notice" variant="success">{{ notice }}</UiAlert>
       <UiAlert v-if="testResult" :variant="testResult.ok ? 'success' : 'error'">
         {{
           testResult.ok

@@ -128,15 +128,16 @@ Each new error is emailed to `ALERT_EMAILS` (comma-separated), or to the owner p
 
 Screens follow the original TMS closely, at about 90% the same look and flow, so clients moving over recognise them. Use the shared pieces in `components/ui/` rather than styling a screen by hand:
 
-| Piece                                     | Use it for                                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `PageHeader`                              | The page title with its icon                                                                                        |
-| `UiCard`                                  | Every block of a page: title bar, then body, then an optional footer. Filters and buttons go in its `#header` slot. |
-| `DataTable` + `UiPagination`              | Lists. Pagination shows "Showing 1-20 of 57 …", round page buttons and 5/10/20/50 rows per page.                    |
-| `UiStatCard`                              | Count tiles (dashboard, users)                                                                                      |
-| `UiModal`                                 | Popups: title bar, a body that scrolls, and a footer with grey Cancel and blue or red action buttons                |
-| `ModalCallout`, `ModalNote`, `UiTextarea` | The coloured notice strip, the blue "Note:" box and the notes field inside popups                                   |
-| `UiBadge`, `StageBadge`                   | Solid badges in the old colours                                                                                     |
+| Piece                                     | Use it for                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PageHeader`                              | The page title with its icon                                                                                                                           |
+| `UiCard`                                  | Every block of a page: title bar, then body, then an optional footer. Filters and buttons go in its `#header` slot.                                    |
+| `DataTable` + `UiPagination`              | Lists. Pagination shows "Showing 1-20 of 57 …", round page buttons and 5/10/20/50 rows per page.                                                       |
+| `UiStatCard`                              | Count tiles (dashboard, users)                                                                                                                         |
+| `UiModal`                                 | Popups: title bar, a body that scrolls, and a footer with grey Cancel and blue or red action buttons                                                   |
+| `ModalCallout`, `ModalNote`, `UiTextarea` | The coloured notice strip, the blue "Note:" box and the notes field inside popups                                                                      |
+| `UiBadge`, `StageBadge`                   | Solid badges in the old colours                                                                                                                        |
+| `useToast()` (`composables/`)             | Short floating messages ("Saved.") after a change made in place, such as a switch, so the page never moves. Keep errors about a form next to the form. |
 
 Cards use `rounded-md`, and boxes inside them use `rounded-lg`.
 
