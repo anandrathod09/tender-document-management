@@ -214,8 +214,12 @@ const choice = (own: boolean) => [
       </UiAlert>
 
       <p class="text-theme-sm text-gray-600 dark:text-gray-400">
-        <span class="font-medium text-gray-800 dark:text-white/90">Not sure?</span>
-        Keep the Shared sender and enter your email under Replies go to. Nothing else to set up.
+        <span class="font-medium text-gray-800 dark:text-white/90"
+          >We recommend your own mailbox:</span
+        >
+        emails come from your company address and replies come straight back to you. It takes about
+        10 minutes, with the steps for your provider below. No time now? Keep the Shared sender and
+        enter your email under Replies go to.
       </p>
 
       <fieldset class="grid gap-3 md:grid-cols-2">
@@ -248,6 +252,11 @@ const choice = (own: boolean) => [
           <span>
             <span class="block text-sm font-medium text-gray-800 dark:text-white/90">
               Your own mailbox
+              <span
+                class="ml-1.5 rounded-full bg-green-100 px-2 py-0.5 align-middle text-[11px] font-medium text-green-700 dark:bg-green-500/15 dark:text-green-400"
+              >
+                Recommended
+              </span>
             </span>
             <span class="mt-1 block text-theme-xs text-gray-500 dark:text-gray-400">
               Sent from your company address through your mail server, and replies come back to it.

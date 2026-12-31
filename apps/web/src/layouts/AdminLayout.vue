@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import AppHeader from './AppHeader.vue'
 import AppSidebar from './AppSidebar.vue'
 import LiveNotices from './LiveNotices.vue'
+import MailSetupBanner from './MailSetupBanner.vue'
 import PlanBanner from './PlanBanner.vue'
 
 const auth = useAuthStore()
@@ -29,6 +30,7 @@ const { isExpanded, isHovered, isMobileOpen, closeMobile } = provideSidebar()
       <AppHeader />
       <main class="mx-auto w-full max-w-(--breakpoint-2xl) flex-1 p-4 md:p-6">
         <PlanBanner />
+        <MailSetupBanner />
         <!-- A new id (another tender, another ticket) opens the page afresh. -->
         <RouterView :key="String($route.params.id ?? '')" />
       </main>
