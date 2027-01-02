@@ -88,9 +88,9 @@ function close() {
 
 <template>
   <div v-if="shown && notice" class="mb-4" role="status">
-    <ModalCallout :tone="notice.tone" :lead="notice.lead" class="items-center rounded-md">
+    <ModalCallout :tone="notice.tone" :lead="notice.lead" class="rounded-md">
       {{ notice.text }}
-      <span class="mt-2 flex flex-wrap items-center gap-2 sm:mt-0 sm:ml-2 sm:inline-flex">
+      <template #actions>
         <UiButton
           size="xs"
           :variant="notice.tone === 'danger' ? 'danger' : 'primary'"
@@ -106,7 +106,7 @@ function close() {
         >
           <X class="size-3.5" aria-hidden="true" /> Hide for today
         </button>
-      </span>
+      </template>
     </ModalCallout>
   </div>
 </template>

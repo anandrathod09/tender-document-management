@@ -59,15 +59,10 @@ function hide() {
 
 <template>
   <div v-if="shown" class="mb-4" role="status">
-    <ModalCallout
-      tone="info"
-      :icon="Mail"
-      lead="Set up your email: "
-      class="items-center rounded-md"
-    >
+    <ModalCallout tone="info" :icon="Mail" lead="Set up your email: " class="rounded-md">
       send invitations, assignments and reminders from your own company address, so replies come
       straight back to you. It takes about 10 minutes.
-      <span class="mt-2 flex flex-wrap items-center gap-2 sm:mt-0 sm:ml-2 sm:inline-flex">
+      <template #actions>
         <UiButton size="xs" @click="router.push('/settings/general#email')">Set up email</UiButton>
         <button
           type="button"
@@ -76,7 +71,7 @@ function hide() {
         >
           <X class="size-3.5" aria-hidden="true" /> Not now
         </button>
-      </span>
+      </template>
     </ModalCallout>
   </div>
 </template>

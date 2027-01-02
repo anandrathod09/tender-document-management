@@ -4,7 +4,8 @@ import { computed } from 'vue'
 
 /**
  * The coloured strip with a thick left border that opens the original TMS
- * popups: "Info: …", "Warning: …".
+ * popups: "Info: …", "Warning: …". Page banners pass their buttons in the
+ * `actions` slot.
  */
 const props = defineProps<{
   tone: 'info' | 'warning' | 'danger'
@@ -29,8 +30,23 @@ const shown = computed(
 
 <template>
   <div :class="['flex gap-3 border-l-4 p-4', tones[tone]]">
-    <component :is="shown" :class="['size-5 shrink-0', iconTones[tone]]" aria-hidden="true" />
-    <p class="text-sm">
+    <component
+      :is="shown"
+      :class="['size-5 shrink-0', iconTones[tone], $slots.actions && 'md:self-center']"
+      aria-hidden="true"
+    />
+    <!-- Buttons (the actions slot) sit to the right of the text, or under it on phones. -->
+    <div
+      v-if="$slots.actions"
+      class="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-center md:justify-between"
+    >
+      <p class="min-w-0 text-sm">
+        <span v-if="lead" class="font-medium">{{ lead }}</span>
+        <slot />
+      </p>
+      <div class="flex shrink-0 flex-wrap items-center gap-2"><slot name="actions" /></div>
+    </div>
+    <p v-else class="text-sm">
       <span v-if="lead" class="font-medium">{{ lead }}</span>
       <slot />
     </p>
